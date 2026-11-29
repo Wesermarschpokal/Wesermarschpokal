@@ -209,6 +209,29 @@
             border-color: #eab308;
         }
 
+        .no-show-btn {
+            margin-top: 6px;
+            padding: 5px 10px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background-color: #f8fafc;
+            color: #334155;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .no-show-btn:hover {
+            background-color: #e2e8f0;
+        }
+
+        .no-show-btn.active {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
         .double-input-group {
             display: flex;
             gap: 8px;
@@ -783,6 +806,7 @@
                         <label>Spieler A</label>
                         <select id="spielerA_A"><option value="">Bitte wählen</option></select>
                         <input type="text" id="manual_spielerA_A" class="manual-player-input" placeholder="Spieler A manuell (Nachname, Vorname)" style="display: none;">
+                        <button type="button" id="btnHeimNoShow" class="no-show-btn hide-on-pdf" aria-pressed="false">Heim nicht angetreten</button>
                     </div>
                     <div class="form-group">
                         <label>Spieler B</label>
@@ -825,6 +849,7 @@
                         <label>Spieler X</label>
                         <select id="spielerB_A"><option value="">Bitte wählen</option></select>
                         <input type="text" id="manual_spielerB_A" class="manual-player-input" placeholder="Spieler X manuell (Nachname, Vorname)" style="display: none;">
+                        <button type="button" id="btnGastNoShow" class="no-show-btn hide-on-pdf" aria-pressed="false">Gast nicht angetreten</button>
                     </div>
                     <div class="form-group">
                         <label>Spieler Y</label>
@@ -1019,9 +1044,7 @@
     const MANUAL_PLAYER_OPTION = '__MANUAL_PLAYER__';
     const DRAFT_STORAGE_KEY = 'wesermarsch_pokal_draft_state';
 
-    const HEIM_NICHT_ANGETRETEN_VAL = '__HEIM_NICHT_ANGETRETEN__';
     const HEIM_NICHT_ANGETRETEN_TEXT = 'Heim nicht angetreten';
-    const GAST_NICHT_ANGETRETEN_VAL = '__GAST_NICHT_ANGETRETEN__';
     const GAST_NICHT_ANGETRETEN_TEXT = 'Gast nicht angetreten';
 
     function getGitHubToken() {
@@ -1036,6 +1059,8 @@
     let maxVorgabe = 6;
     let isAdminLoggedIn = false;
     let uploadedFingerprint = '';
+    let heimNotPresent = false;
+    let gastNotPresent = false;
 
     const matchesDef = [
         { type: 'doppel', keysA: ['A', 'B'], keysB: ['X', 'Y'] },
@@ -1057,11 +1082,51 @@
     let sigSignedB = false;
 
     function isHeimNotPresent() {
-        return document.getElementById('heimName')?.value === HEIM_NICHT_ANGETRETEN_VAL;
+        return Boolean(heimNotPresent);
     }
 
     function isGastNotPresent() {
-        return document.getElementById('gastName')?.value === GAST_NICHT_ANGETRETEN_VAL;
+        return Boolean(gastNotPresent);
+    }
+
+    function updateNoShowButtonsUI() {
+        const btnHeim = document.getElementById('btnHeimNoShow');
+        const btnGast = document.getElementById('btnGastNoShow');
+
+        if (btnHeim) {
+            btnHeim.classList.toggle('active', heimNotPresent);
+            btnHeim.setAttribute('aria-pressed', heimNotPresent ? 'true' : 'false');
+            btnHeim.disabled = gastNotPresent;
+        }
+        if (btnGast) {
+            btnGast.classList.toggle('active', gastNotPresent);
+            btnGast.setAttribute('aria-pressed', gastNotPresent ? 'true' : 'false');
+            btnGast.disabled = heimNotPresent;
+        }
+    }
+
+    function toggleHeimNoShow() {
+        checkAdminLockOnInput();
+        if (!heimNotPresent && gastNotPresent) {
+            gastNotPresent = false;
+        }
+        heimNotPresent = !heimNotPresent;
+        updateNoShowButtonsUI();
+        updatePlayerDropdowns();
+        renderMatchTable();
+        saveDraftToLocalStorage();
+    }
+
+    function toggleGastNoShow() {
+        checkAdminLockOnInput();
+        if (!gastNotPresent && heimNotPresent) {
+            heimNotPresent = false;
+        }
+        gastNotPresent = !gastNotPresent;
+        updateNoShowButtonsUI();
+        updatePlayerDropdowns();
+        renderMatchTable();
+        saveDraftToLocalStorage();
     }
 
     function getCanvasDataUrl(canvasId, isSigned) {
@@ -1137,6 +1202,8 @@
                 fields,
                 freeDouble,
                 setInputs,
+                heimNotPresent,
+                gastNotPresent,
                 sigA: getCanvasDataUrl('sigCanvasA', sigSignedA),
                 sigB: getCanvasDataUrl('sigCanvasB', sigSignedB),
                 uploadedFingerprint
@@ -1157,6 +1224,8 @@
 
             isRestoringDraft = true;
             uploadedFingerprint = draft.uploadedFingerprint || '';
+            heimNotPresent = Boolean(draft.heimNotPresent);
+            gastNotPresent = Boolean(draft.gastNotPresent && !heimNotPresent);
 
             const fields = draft.fields || {};
             if (fields.spielklasse) {
@@ -1195,6 +1264,7 @@
                 if ([...gEl.options].some(o => o.value === fields.gastName)) gEl.value = fields.gastName;
             }
 
+            updateNoShowButtonsUI();
             updatePlayerDropdowns();
 
             const playerSelectIds = [
@@ -1316,8 +1386,6 @@
     function getSelectedTeamDisplayName(selectId) {
         const sel = document.getElementById(selectId);
         if (!sel || sel.selectedIndex <= 0) return selectId === 'heimName' ? 'Heim' : 'Gast';
-        if (sel.value === HEIM_NICHT_ANGETRETEN_VAL) return HEIM_NICHT_ANGETRETEN_TEXT;
-        if (sel.value === GAST_NICHT_ANGETRETEN_VAL) return GAST_NICHT_ANGETRETEN_TEXT;
         return sel.options[sel.selectedIndex].text.trim();
     }
 
@@ -1389,14 +1457,10 @@
 
             if (heimNoShow) {
                 if (idx < 7) {
-                    saetzeA = 0;
-                    saetzeB = 3;
                     finished = true;
                 }
             } else if (gastNoShow) {
                 if (idx < 7) {
-                    saetzeA = 3;
-                    saetzeB = 0;
                     finished = true;
                 }
             } else {
@@ -1463,6 +1527,17 @@
                 playerB = `${fb1} / ${fb2}`;
             }
 
+            let punkteA = 0;
+            let punkteB = 0;
+            if (heimNoShow) {
+                punkteB = idx < 7 ? 1 : 0;
+            } else if (gastNoShow) {
+                punkteA = idx < 7 ? 1 : 0;
+            } else {
+                punkteA = finished && saetzeA === 3 ? 1 : 0;
+                punkteB = finished && saetzeB === 3 ? 1 : 0;
+            }
+
             return {
                 nr: idx + 1,
                 type: m.type,
@@ -1470,8 +1545,8 @@
                 playerB,
                 saetzeA,
                 saetzeB,
-                punkteA: finished && saetzeA === 3 ? 1 : 0,
-                punkteB: finished && saetzeB === 3 ? 1 : 0,
+                punkteA,
+                punkteB,
                 finished,
                 sets
             };
@@ -2027,17 +2102,15 @@
         if (heimNoShow) {
             matchesDef.forEach((_, idx) => {
                 const card = document.getElementById(`match-card-${idx}`);
+                document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
                 if (idx < 7) {
-                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 3';
                     document.getElementById(`m_${idx}_punkte`).innerText = '0 : 1';
                     if (card) {
                         card.classList.remove('match-error');
                         card.classList.add('match-completed');
                     }
-                    totalSaetzeB += 3;
                     totalPunkteB += 1;
                 } else {
-                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
                     document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
                     if (card) {
                         card.classList.remove('match-completed', 'match-error');
@@ -2047,17 +2120,15 @@
         } else if (gastNoShow) {
             matchesDef.forEach((_, idx) => {
                 const card = document.getElementById(`match-card-${idx}`);
+                document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
                 if (idx < 7) {
-                    document.getElementById(`m_${idx}_saetze`).innerText = '3 : 0';
                     document.getElementById(`m_${idx}_punkte`).innerText = '1 : 0';
                     if (card) {
                         card.classList.remove('match-error');
                         card.classList.add('match-completed');
                     }
-                    totalSaetzeA += 3;
                     totalPunkteA += 1;
                 } else {
-                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
                     document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
                     if (card) {
                         card.classList.remove('match-completed', 'match-error');
@@ -2501,16 +2572,13 @@
             if (t.key !== hVal) gastSelect.add(new Option(t.displayName, t.key));
         });
 
-        heimSelect.add(new Option(HEIM_NICHT_ANGETRETEN_TEXT, HEIM_NICHT_ANGETRETEN_VAL));
-        gastSelect.add(new Option(GAST_NICHT_ANGETRETEN_TEXT, GAST_NICHT_ANGETRETEN_VAL));
-
         if ([...heimSelect.options].some(o => o.value === hVal)) heimSelect.value = hVal;
         if ([...gastSelect.options].some(o => o.value === gVal)) gastSelect.value = gVal;
     }
 
     function getPlayersForTeam(teamSelectId) {
         const rawVal = document.getElementById(teamSelectId).value;
-        if (!rawVal || rawVal === HEIM_NICHT_ANGETRETEN_VAL || rawVal === GAST_NICHT_ANGETRETEN_VAL) return [];
+        if (!rawVal) return [];
 
         const [selectedVerein, selectedTag] = rawVal.split('||');
         const selectedTagLower = (selectedTag || '').toLowerCase();
@@ -2580,7 +2648,7 @@
         const heimIds = ['spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2'];
         const selectedHeim = heimIds
             .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION && v !== HEIM_NICHT_ANGETRETEN_VAL);
+            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
 
         heimIds.forEach(id => {
             const sel = document.getElementById(id);
@@ -2588,8 +2656,8 @@
             const cur = sel.value;
 
             if (heimNoShow) {
-                sel.innerHTML = `<option value="${HEIM_NICHT_ANGETRETEN_VAL}">${HEIM_NICHT_ANGETRETEN_TEXT}</option>`;
-                sel.value = HEIM_NICHT_ANGETRETEN_VAL;
+                sel.innerHTML = `<option value="">${HEIM_NICHT_ANGETRETEN_TEXT}</option>`;
+                sel.value = '';
                 sel.disabled = true;
                 toggleManualInput(id);
             } else {
@@ -2614,7 +2682,7 @@
         const gastIds = ['spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'];
         const selectedGast = gastIds
             .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION && v !== GAST_NICHT_ANGETRETEN_VAL);
+            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
 
         gastIds.forEach(id => {
             const sel = document.getElementById(id);
@@ -2622,8 +2690,8 @@
             const cur = sel.value;
 
             if (gastNoShow) {
-                sel.innerHTML = `<option value="${GAST_NICHT_ANGETRETEN_VAL}">${GAST_NICHT_ANGETRETEN_TEXT}</option>`;
-                sel.value = GAST_NICHT_ANGETRETEN_VAL;
+                sel.innerHTML = `<option value="">${GAST_NICHT_ANGETRETEN_TEXT}</option>`;
+                sel.value = '';
                 sel.disabled = true;
                 toggleManualInput(id);
             } else {
@@ -2673,7 +2741,13 @@
             });
         });
 
+        const btnHeimNoShow = document.getElementById('btnHeimNoShow');
+        const btnGastNoShow = document.getElementById('btnGastNoShow');
+        if (btnHeimNoShow) btnHeimNoShow.addEventListener('click', toggleHeimNoShow);
+        if (btnGastNoShow) btnGastNoShow.addEventListener('click', toggleGastNoShow);
+
         updateAllDropdowns();
+        updateNoShowButtonsUI();
         renderMatchTable();
         restoreDraftFromLocalStorage();
         loadExcelFromGitHub();
@@ -2752,6 +2826,8 @@
         document.getElementById('btnResetGame').addEventListener('click', () => {
             if (confirm('Spiel zurücksetzen? Alle gespeicherten Eingaben werden gelöscht.')) {
                 uploadedFingerprint = '';
+                heimNotPresent = false;
+                gastNotPresent = false;
                 localStorage.removeItem(DRAFT_STORAGE_KEY);
                 document.getElementById('pokalForm').reset();
                 document.querySelectorAll('.manual-player-input').forEach(input => {
@@ -2762,6 +2838,7 @@
                 clearCanvas('sigCanvasB');
                 applyQttrUIVisibility();
                 updateAllDropdowns();
+                updateNoShowButtonsUI();
                 renderMatchTable();
                 switchTab('tab1');
                 if (drawerMenu) drawerMenu.classList.remove('active');
