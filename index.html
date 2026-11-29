@@ -191,6 +191,13 @@
             -webkit-appearance: none;
         }
 
+        input:disabled, select:disabled {
+            background-color: #e2e8f0 !important;
+            color: #475569 !important;
+            cursor: not-allowed;
+            opacity: 1;
+        }
+
         input[type="checkbox"] {
             -webkit-appearance: checkbox;
             appearance: checkbox;
@@ -1012,6 +1019,11 @@
     const MANUAL_PLAYER_OPTION = '__MANUAL_PLAYER__';
     const DRAFT_STORAGE_KEY = 'wesermarsch_pokal_draft_state';
 
+    const HEIM_NICHT_ANGETRETEN_VAL = '__HEIM_NICHT_ANGETRETEN__';
+    const HEIM_NICHT_ANGETRETEN_TEXT = 'Heim nicht angetreten';
+    const GAST_NICHT_ANGETRETEN_VAL = '__GAST_NICHT_ANGETRETEN__';
+    const GAST_NICHT_ANGETRETEN_TEXT = 'Gast nicht angetreten';
+
     function getGitHubToken() {
         return _p1 + _p2;
     }
@@ -1043,6 +1055,14 @@
 
     let sigSignedA = false;
     let sigSignedB = false;
+
+    function isHeimNotPresent() {
+        return document.getElementById('heimName')?.value === HEIM_NICHT_ANGETRETEN_VAL;
+    }
+
+    function isGastNotPresent() {
+        return document.getElementById('gastName')?.value === GAST_NICHT_ANGETRETEN_VAL;
+    }
 
     function getCanvasDataUrl(canvasId, isSigned) {
         if (!isSigned) return '';
@@ -1200,12 +1220,13 @@
                 if (el && fields[id]) el.value = fields[id];
             });
 
+            updatePlayerDropdowns();
             renderMatchTable();
 
             const freeDouble = draft.freeDouble || {};
             ['m_12_d_a1', 'm_12_d_a2', 'm_12_d_b1', 'm_12_d_b2'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el && freeDouble[id] && [...el.options].some(o => o.value === freeDouble[id])) {
+                if (el && !el.disabled && freeDouble[id] && [...el.options].some(o => o.value === freeDouble[id])) {
                     el.value = freeDouble[id];
                 }
             });
@@ -1295,6 +1316,8 @@
     function getSelectedTeamDisplayName(selectId) {
         const sel = document.getElementById(selectId);
         if (!sel || sel.selectedIndex <= 0) return selectId === 'heimName' ? 'Heim' : 'Gast';
+        if (sel.value === HEIM_NICHT_ANGETRETEN_VAL) return HEIM_NICHT_ANGETRETEN_TEXT;
+        if (sel.value === GAST_NICHT_ANGETRETEN_VAL) return GAST_NICHT_ANGETRETEN_TEXT;
         return sel.options[sel.selectedIndex].text.trim();
     }
 
@@ -1354,59 +1377,73 @@
         const heimName = getSelectedTeamDisplayName('heimName');
         const gastName = getSelectedTeamDisplayName('gastName');
         const spielklasse = document.getElementById('spielklasse').value || 'Erwachsene';
+        const heimNoShow = isHeimNotPresent();
+        const gastNoShow = isGastNotPresent();
 
         let totalBaelleA = 0, totalBaelleB = 0;
         const matchesDetail = matchesDef.map((m, idx) => {
             let saetzeA = 0;
             let saetzeB = 0;
             const sets = [];
-            let hasGap = false;
-            let hasInvalid = false;
-            let extraSetAfterWin = false;
-            let wonBefore = false;
+            let finished = false;
 
-            for (let s = 1; s <= 5; s++) {
-                const el = document.getElementById(`m_${idx}_s${s}`);
-                const raw = el ? el.value.trim() : '';
-                if (!raw) {
-                    if (!wonBefore && s > 1) {
-                        // Späterer Satz gefüllt, aber früherer fehlte wird unten geprüft
+            if (heimNoShow) {
+                if (idx < 7) {
+                    saetzeA = 0;
+                    saetzeB = 3;
+                    finished = true;
+                }
+            } else if (gastNoShow) {
+                if (idx < 7) {
+                    saetzeA = 3;
+                    saetzeB = 0;
+                    finished = true;
+                }
+            } else {
+                let hasGap = false;
+                let hasInvalid = false;
+                let extraSetAfterWin = false;
+                let wonBefore = false;
+
+                for (let s = 1; s <= 5; s++) {
+                    const el = document.getElementById(`m_${idx}_s${s}`);
+                    const raw = el ? el.value.trim() : '';
+                    if (!raw) continue;
+
+                    if (wonBefore) {
+                        extraSetAfterWin = true;
                     }
-                    continue;
+
+                    const parsed = parseSatzScore(raw);
+                    if (parsed) {
+                        totalBaelleA += parsed.valA;
+                        totalBaelleB += parsed.valB;
+                        sets.push(`${parsed.valA}:${parsed.valB}`);
+                        const winner = isSetWon(parsed.valA, parsed.valB);
+                        if (winner === 'A') saetzeA++;
+                        else if (winner === 'B') saetzeB++;
+                        else hasInvalid = true;
+                    } else {
+                        hasInvalid = true;
+                        sets.push(raw);
+                    }
+
+                    if (saetzeA === 3 || saetzeB === 3) {
+                        wonBefore = true;
+                    }
                 }
 
-                if (wonBefore) {
-                    extraSetAfterWin = true;
+                let seenFilled = false;
+                for (let s = 5; s >= 1; s--) {
+                    const raw = (document.getElementById(`m_${idx}_s${s}`)?.value || '').trim();
+                    if (raw !== '') {
+                        seenFilled = true;
+                    } else if (seenFilled && !wonBefore) {
+                        hasGap = true;
+                    }
                 }
 
-                const parsed = parseSatzScore(raw);
-                if (parsed) {
-                    totalBaelleA += parsed.valA;
-                    totalBaelleB += parsed.valB;
-                    sets.push(`${parsed.valA}:${parsed.valB}`);
-                    const winner = isSetWon(parsed.valA, parsed.valB);
-                    if (winner === 'A') saetzeA++;
-                    else if (winner === 'B') saetzeB++;
-                    else hasInvalid = true;
-                } else {
-                    hasInvalid = true;
-                    sets.push(raw);
-                }
-
-                if (saetzeA === 3 || saetzeB === 3) {
-                    wonBefore = true;
-                }
-            }
-
-            // Chronologische Lückenprüfung innerhalb des Spiels
-            let seenFilled = false;
-            for (let s = 5; s >= 1; s--) {
-                const raw = (document.getElementById(`m_${idx}_s${s}`)?.value || '').trim();
-                if (raw !== '') {
-                    seenFilled = true;
-                } else if (seenFilled && !wonBefore) {
-                    hasGap = true;
-                }
+                finished = (saetzeA === 3 || saetzeB === 3) && !hasGap && !hasInvalid && !extraSetAfterWin;
             }
 
             let playerA = '';
@@ -1425,8 +1462,6 @@
                 playerA = `${fa1} / ${fa2}`;
                 playerB = `${fb1} / ${fb2}`;
             }
-
-            const finished = (saetzeA === 3 || saetzeB === 3) && !hasGap && !hasInvalid && !extraSetAfterWin;
 
             return {
                 nr: idx + 1,
@@ -1546,6 +1581,13 @@
     }
 
     function getEffectivePlayerValue(selectId) {
+        if (selectId.startsWith('spielerA_') && isHeimNotPresent()) {
+            return HEIM_NICHT_ANGETRETEN_TEXT;
+        }
+        if (selectId.startsWith('spielerB_') && isGastNotPresent()) {
+            return GAST_NICHT_ANGETRETEN_TEXT;
+        }
+
         const sel = document.getElementById(selectId);
         const manualInput = document.getElementById(`manual_${selectId}`);
         if (!sel) return '';
@@ -1561,6 +1603,12 @@
         const manualInput = document.getElementById(`manual_${selectId}`);
         if (!sel || !manualInput) return;
 
+        if (sel.disabled) {
+            manualInput.style.display = 'none';
+            manualInput.value = '';
+            return;
+        }
+
         if (sel.value === MANUAL_PLAYER_OPTION) {
             manualInput.style.display = 'block';
         } else {
@@ -1570,6 +1618,13 @@
     }
 
     function getPlayerName(team, letter, isDouble = false) {
+        if (team === 'A' && isHeimNotPresent()) {
+            return HEIM_NICHT_ANGETRETEN_TEXT;
+        }
+        if (team === 'B' && isGastNotPresent()) {
+            return GAST_NICHT_ANGETRETEN_TEXT;
+        }
+
         if (isDouble) {
             if (team === 'A') {
                 const sub1 = getEffectivePlayerValue('spielerA_D1');
@@ -1610,6 +1665,9 @@
     }
 
     function getPlayerQttr(team, letter, isDouble = false) {
+        if (team === 'A' && isHeimNotPresent()) return 0;
+        if (team === 'B' && isGastNotPresent()) return 0;
+
         let playerName = getPlayerName(team, letter, isDouble);
         if (!playerName) return 0;
 
@@ -1643,7 +1701,6 @@
         const str = val.trim();
         if (!str) return '';
 
-        // Erlaubt ausschließlich: "zahl:zahl" oder eine Ganzzahl (optional mit führendem '-')
         if (str.includes(':')) {
             const match = str.match(/^(\d+)\s*:\s*(\d+)$/);
             if (!match) return str;
@@ -1718,6 +1775,9 @@
 
         container.innerHTML = '';
 
+        const heimNoShow = isHeimNotPresent();
+        const gastNoShow = isGastNotPresent();
+
         const pASingle = {
             A: getPlayerName('A', 'A', false),
             B: getPlayerName('A', 'B', false),
@@ -1750,7 +1810,17 @@
             let qttrDisplayA = '', qttrDisplayB = '';
             let recipientText = 'Keine';
 
-            if (qttrVorgabeActive) {
+            if (heimNoShow) {
+                nameA = HEIM_NICHT_ANGETRETEN_TEXT;
+                if (m.type === 'einzel') nameB = pBSingle[m.keyB];
+                else if (m.type === 'doppel') nameB = `${pBDouble[m.keysB[0]]} / ${pBDouble[m.keysB[1]]}`;
+                else nameB = `${pBDouble.X} / ${pBDouble.Y}`;
+            } else if (gastNoShow) {
+                nameB = GAST_NICHT_ANGETRETEN_TEXT;
+                if (m.type === 'einzel') nameA = pASingle[m.keyA];
+                else if (m.type === 'doppel') nameA = `${pADouble[m.keysA[0]]} / ${pADouble[m.keysA[1]]}`;
+                else nameA = `${pADouble.A} / ${pADouble.B}`;
+            } else if (qttrVorgabeActive) {
                 if (m.type === 'einzel') {
                     nameA = pASingle[m.keyA];
                     nameB = pBSingle[m.keyB];
@@ -1845,6 +1915,18 @@
                 }
             }
 
+            const hideSetsForWalkover = heimNoShow || gastNoShow;
+            const satzeRowHtml = hideSetsForWalkover ? '' : `
+                <div class="match-satze-row">
+                    ${[1,2,3,4,5].map(s => `
+                        <div class="satz-input-group">
+                            <label>${s}.Satz</label>
+                            <input type="text" class="satz-input-single" id="m_${idx}_s${s}" placeholder="0:0">
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
             let card = `
                 <div class="match-card" id="match-card-${idx}">
                     <div class="match-top-row">
@@ -1860,14 +1942,7 @@
                             <span class="punkte-val" id="m_${idx}_punkte">0 : 0</span>
                         </div>
                     </div>
-                    <div class="match-satze-row">
-                        ${[1,2,3,4,5].map(s => `
-                            <div class="satz-input-group">
-                                <label>${s}.Satz</label>
-                                <input type="text" class="satz-input-single" id="m_${idx}_s${s}" placeholder="0:0">
-                            </div>
-                        `).join('')}
-                    </div>
+                    ${satzeRowHtml}
                 </div>
             `;
             container.innerHTML += card;
@@ -1920,7 +1995,6 @@
         const trimmed = str.trim();
         if (!trimmed) return null;
 
-        // Strikte Prüfung auf gültige Zeichen (keine Buchstaben, keine Sonderzeichen außer ':' und optional führendem '-')
         if (trimmed.includes(':')) {
             const match = trimmed.match(/^(\d+)\s*:\s*(\d+)$/);
             if (!match) return null;
@@ -1944,105 +2018,148 @@
     }
 
     function calculateMatches() {
+        const heimNoShow = isHeimNotPresent();
+        const gastNoShow = isGastNotPresent();
+
         let totalPunkteA = 0, totalPunkteB = 0;
         let totalSaetzeA = 0, totalSaetzeB = 0;
-        let previousMatchesComplete = true; 
-        let overallWinnerReached = false;
 
-        matchesDef.forEach((_, idx) => {
-            let saetzeA = 0, saetzeB = 0;
-            let hasAnyInputs = false;
-            let hasInvalidSet = false;
-            let hasChronologicalGap = false;
-            let hasExtraSetAfterMatchWon = false;
-            let matchWonInLoop = false;
-
-            const rawValues = [];
-            for (let s = 1; s <= 5; s++) {
-                const input = document.getElementById(`m_${idx}_s${s}`);
-                const rawVal = input ? input.value.trim() : '';
-                rawValues.push(rawVal);
-                if (rawVal !== '') {
-                    hasAnyInputs = true;
-                }
-            }
-
-            // Prüfen, ob in der Reihenfolge 1-5 ein früherer Satz leer ist, während ein späterer Satz befüllt wurde
-            let foundFilledFromRight = false;
-            for (let s = 5; s >= 1; s--) {
-                const val = rawValues[s - 1];
-                if (val !== '') {
-                    foundFilledFromRight = true;
-                } else if (foundFilledFromRight) {
-                    hasChronologicalGap = true;
-                }
-            }
-
-            // Sätze 1 bis 5 chronologisch auswerten
-            for (let s = 1; s <= 5; s++) {
-                const rawVal = rawValues[s - 1];
-                if (rawVal === '') continue;
-
-                if (matchWonInLoop) {
-                    // Nach dem 3. gewonnenen Satz darf kein weiterer Satz erfasst sein
-                    hasExtraSetAfterMatchWon = true;
-                    hasInvalidSet = true;
-                    continue;
-                }
-
-                const parsed = parseSatzScore(rawVal);
-                if (!parsed) {
-                    hasInvalidSet = true;
-                    continue;
-                }
-
-                const winner = isSetWon(parsed.valA, parsed.valB);
-                if (winner === 'A') {
-                    saetzeA++;
-                } else if (winner === 'B') {
-                    saetzeB++;
-                } else {
-                    hasInvalidSet = true;
-                }
-
-                if (saetzeA === 3 || saetzeB === 3) {
-                    matchWonInLoop = true;
-                }
-            }
-
-            const hasThreeWonSets = (saetzeA === 3 || saetzeB === 3);
-            const matchValidAndComplete = hasThreeWonSets && !hasInvalidSet && !hasChronologicalGap && !hasExtraSetAfterMatchWon;
-
-            document.getElementById(`m_${idx}_saetze`).innerText = `${saetzeA} : ${saetzeB}`;
-            let pktA = 0;
-            let pktB = 0;
-
-            const card = document.getElementById(`match-card-${idx}`);
-            if (card) {
-                card.classList.remove('match-completed', 'match-error');
-                if (overallWinnerReached) {
-                    if (hasAnyInputs) card.classList.add('match-error');
-                } else if (matchValidAndComplete) {
-                    if (previousMatchesComplete) {
-                        pktA = saetzeA === 3 ? 1 : 0;
-                        pktB = saetzeB === 3 ? 1 : 0;
+        if (heimNoShow) {
+            matchesDef.forEach((_, idx) => {
+                const card = document.getElementById(`match-card-${idx}`);
+                if (idx < 7) {
+                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 3';
+                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 1';
+                    if (card) {
+                        card.classList.remove('match-error');
                         card.classList.add('match-completed');
-                        totalSaetzeA += saetzeA;
-                        totalSaetzeB += saetzeB;
-                        totalPunkteA += pktA;
-                        totalPunkteB += pktB;
-                        if (totalPunkteA >= 7 || totalPunkteB >= 7) overallWinnerReached = true;
-                    } else {
-                        card.classList.add('match-error');
                     }
+                    totalSaetzeB += 3;
+                    totalPunkteB += 1;
                 } else {
-                    if (hasAnyInputs) card.classList.add('match-error');
-                    previousMatchesComplete = false;
+                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
+                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
+                    if (card) {
+                        card.classList.remove('match-completed', 'match-error');
+                    }
                 }
-            }
+            });
+        } else if (gastNoShow) {
+            matchesDef.forEach((_, idx) => {
+                const card = document.getElementById(`match-card-${idx}`);
+                if (idx < 7) {
+                    document.getElementById(`m_${idx}_saetze`).innerText = '3 : 0';
+                    document.getElementById(`m_${idx}_punkte`).innerText = '1 : 0';
+                    if (card) {
+                        card.classList.remove('match-error');
+                        card.classList.add('match-completed');
+                    }
+                    totalSaetzeA += 3;
+                    totalPunkteA += 1;
+                } else {
+                    document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
+                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
+                    if (card) {
+                        card.classList.remove('match-completed', 'match-error');
+                    }
+                }
+            });
+        } else {
+            let previousMatchesComplete = true; 
+            let overallWinnerReached = false;
 
-            document.getElementById(`m_${idx}_punkte`).innerText = `${pktA} : ${pktB}`;
-        });
+            matchesDef.forEach((_, idx) => {
+                let saetzeA = 0, saetzeB = 0;
+                let hasAnyInputs = false;
+                let hasInvalidSet = false;
+                let hasChronologicalGap = false;
+                let hasExtraSetAfterMatchWon = false;
+                let matchWonInLoop = false;
+
+                const rawValues = [];
+                for (let s = 1; s <= 5; s++) {
+                    const input = document.getElementById(`m_${idx}_s${s}`);
+                    const rawVal = input ? input.value.trim() : '';
+                    rawValues.push(rawVal);
+                    if (rawVal !== '') {
+                        hasAnyInputs = true;
+                    }
+                }
+
+                let foundFilledFromRight = false;
+                for (let s = 5; s >= 1; s--) {
+                    const val = rawValues[s - 1];
+                    if (val !== '') {
+                        foundFilledFromRight = true;
+                    } else if (foundFilledFromRight) {
+                        hasChronologicalGap = true;
+                    }
+                }
+
+                for (let s = 1; s <= 5; s++) {
+                    const rawVal = rawValues[s - 1];
+                    if (rawVal === '') continue;
+
+                    if (matchWonInLoop) {
+                        hasExtraSetAfterMatchWon = true;
+                        hasInvalidSet = true;
+                        continue;
+                    }
+
+                    const parsed = parseSatzScore(rawVal);
+                    if (!parsed) {
+                        hasInvalidSet = true;
+                        continue;
+                    }
+
+                    const winner = isSetWon(parsed.valA, parsed.valB);
+                    if (winner === 'A') {
+                        saetzeA++;
+                    } else if (winner === 'B') {
+                        saetzeB++;
+                    } else {
+                        hasInvalidSet = true;
+                    }
+
+                    if (saetzeA === 3 || saetzeB === 3) {
+                        matchWonInLoop = true;
+                    }
+                }
+
+                const hasThreeWonSets = (saetzeA === 3 || saetzeB === 3);
+                const matchValidAndComplete = hasThreeWonSets && !hasInvalidSet && !hasChronologicalGap && !hasExtraSetAfterMatchWon;
+
+                document.getElementById(`m_${idx}_saetze`).innerText = `${saetzeA} : ${saetzeB}`;
+                let pktA = 0;
+                let pktB = 0;
+
+                const card = document.getElementById(`match-card-${idx}`);
+                if (card) {
+                    card.classList.remove('match-completed', 'match-error');
+                    if (overallWinnerReached) {
+                        if (hasAnyInputs) card.classList.add('match-error');
+                    } else if (matchValidAndComplete) {
+                        if (previousMatchesComplete) {
+                            pktA = saetzeA === 3 ? 1 : 0;
+                            pktB = saetzeB === 3 ? 1 : 0;
+                            card.classList.add('match-completed');
+                            totalSaetzeA += saetzeA;
+                            totalSaetzeB += saetzeB;
+                            totalPunkteA += pktA;
+                            totalPunkteB += pktB;
+                            if (totalPunkteA >= 7 || totalPunkteB >= 7) overallWinnerReached = true;
+                        } else {
+                            card.classList.add('match-error');
+                        }
+                    } else {
+                        if (hasAnyInputs) card.classList.add('match-error');
+                        previousMatchesComplete = false;
+                    }
+                }
+
+                document.getElementById(`m_${idx}_punkte`).innerText = `${pktA} : ${pktB}`;
+            });
+        }
 
         document.getElementById('totalSaetzeCell').innerText = `${totalSaetzeA} : ${totalSaetzeB}`;
         document.getElementById('totalPunkteCell').innerText = `${totalPunkteA} : ${totalPunkteB}`;
@@ -2384,13 +2501,16 @@
             if (t.key !== hVal) gastSelect.add(new Option(t.displayName, t.key));
         });
 
+        heimSelect.add(new Option(HEIM_NICHT_ANGETRETEN_TEXT, HEIM_NICHT_ANGETRETEN_VAL));
+        gastSelect.add(new Option(GAST_NICHT_ANGETRETEN_TEXT, GAST_NICHT_ANGETRETEN_VAL));
+
         if ([...heimSelect.options].some(o => o.value === hVal)) heimSelect.value = hVal;
         if ([...gastSelect.options].some(o => o.value === gVal)) gastSelect.value = gVal;
     }
 
     function getPlayersForTeam(teamSelectId) {
         const rawVal = document.getElementById(teamSelectId).value;
-        if (!rawVal) return [];
+        if (!rawVal || rawVal === HEIM_NICHT_ANGETRETEN_VAL || rawVal === GAST_NICHT_ANGETRETEN_VAL) return [];
 
         const [selectedVerein, selectedTag] = rawVal.split('||');
         const selectedTagLower = (selectedTag || '').toLowerCase();
@@ -2451,47 +2571,78 @@
     }
 
     function updatePlayerDropdowns() {
-        const heimPlayers = getPlayersForTeam('heimName');
-        const gastPlayers = getPlayersForTeam('gastName');
+        const heimNoShow = isHeimNotPresent();
+        const gastNoShow = isGastNotPresent();
+
+        const heimPlayers = heimNoShow ? [] : getPlayersForTeam('heimName');
+        const gastPlayers = gastNoShow ? [] : getPlayersForTeam('gastName');
 
         const heimIds = ['spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2'];
         const selectedHeim = heimIds
             .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
+            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION && v !== HEIM_NICHT_ANGETRETEN_VAL);
 
         heimIds.forEach(id => {
             const sel = document.getElementById(id);
             if (!sel) return;
             const cur = sel.value;
-            sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
-            heimPlayers.forEach(p => {
-                if (!selectedHeim.includes(p) || p === cur) {
-                    sel.add(new Option(p, p));
-                }
-            });
-            sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
-            sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
-            toggleManualInput(id);
+
+            if (heimNoShow) {
+                sel.innerHTML = `<option value="${HEIM_NICHT_ANGETRETEN_VAL}">${HEIM_NICHT_ANGETRETEN_TEXT}</option>`;
+                sel.value = HEIM_NICHT_ANGETRETEN_VAL;
+                sel.disabled = true;
+                toggleManualInput(id);
+            } else {
+                sel.disabled = false;
+                sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
+                heimPlayers.forEach(p => {
+                    if (!selectedHeim.includes(p) || p === cur) {
+                        sel.add(new Option(p, p));
+                    }
+                });
+                sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
+                sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+                toggleManualInput(id);
+            }
+        });
+
+        ['doppelLetterA1', 'doppelLetterA2'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = heimNoShow;
         });
 
         const gastIds = ['spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'];
         const selectedGast = gastIds
             .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
+            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION && v !== GAST_NICHT_ANGETRETEN_VAL);
 
         gastIds.forEach(id => {
             const sel = document.getElementById(id);
             if (!sel) return;
             const cur = sel.value;
-            sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
-            gastPlayers.forEach(p => {
-                if (!selectedGast.includes(p) || p === cur) {
-                    sel.add(new Option(p, p));
-                }
-            });
-            sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
-            sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
-            toggleManualInput(id);
+
+            if (gastNoShow) {
+                sel.innerHTML = `<option value="${GAST_NICHT_ANGETRETEN_VAL}">${GAST_NICHT_ANGETRETEN_TEXT}</option>`;
+                sel.value = GAST_NICHT_ANGETRETEN_VAL;
+                sel.disabled = true;
+                toggleManualInput(id);
+            } else {
+                sel.disabled = false;
+                sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
+                gastPlayers.forEach(p => {
+                    if (!selectedGast.includes(p) || p === cur) {
+                        sel.add(new Option(p, p));
+                    }
+                });
+                sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
+                sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+                toggleManualInput(id);
+            }
+        });
+
+        ['doppelLetterB1', 'doppelLetterB2'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = gastNoShow;
         });
     }
 
