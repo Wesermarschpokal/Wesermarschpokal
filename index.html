@@ -1360,11 +1360,24 @@
             let saetzeA = 0;
             let saetzeB = 0;
             const sets = [];
+            let hasGap = false;
+            let hasInvalid = false;
+            let extraSetAfterWin = false;
+            let wonBefore = false;
 
             for (let s = 1; s <= 5; s++) {
                 const el = document.getElementById(`m_${idx}_s${s}`);
                 const raw = el ? el.value.trim() : '';
-                if (!raw) continue;
+                if (!raw) {
+                    if (!wonBefore && s > 1) {
+                        // Späterer Satz gefüllt, aber früherer fehlte wird unten geprüft
+                    }
+                    continue;
+                }
+
+                if (wonBefore) {
+                    extraSetAfterWin = true;
+                }
 
                 const parsed = parseSatzScore(raw);
                 if (parsed) {
@@ -1373,9 +1386,26 @@
                     sets.push(`${parsed.valA}:${parsed.valB}`);
                     const winner = isSetWon(parsed.valA, parsed.valB);
                     if (winner === 'A') saetzeA++;
-                    if (winner === 'B') saetzeB++;
+                    else if (winner === 'B') saetzeB++;
+                    else hasInvalid = true;
                 } else {
+                    hasInvalid = true;
                     sets.push(raw);
+                }
+
+                if (saetzeA === 3 || saetzeB === 3) {
+                    wonBefore = true;
+                }
+            }
+
+            // Chronologische Lückenprüfung innerhalb des Spiels
+            let seenFilled = false;
+            for (let s = 5; s >= 1; s--) {
+                const raw = (document.getElementById(`m_${idx}_s${s}`)?.value || '').trim();
+                if (raw !== '') {
+                    seenFilled = true;
+                } else if (seenFilled && !wonBefore) {
+                    hasGap = true;
                 }
             }
 
@@ -1396,7 +1426,7 @@
                 playerB = `${fb1} / ${fb2}`;
             }
 
-            const finished = saetzeA === 3 || saetzeB === 3;
+            const finished = (saetzeA === 3 || saetzeB === 3) && !hasGap && !hasInvalid && !extraSetAfterWin;
 
             return {
                 nr: idx + 1,
@@ -1610,22 +1640,33 @@
 
     function formatSatzInput(val) {
         if (!val) return '';
-        let str = val.trim();
-        if (str.includes(':')) return str;
-        
-        let num = parseInt(str, 10);
-        if (isNaN(num)) return str;
+        const str = val.trim();
+        if (!str) return '';
 
+        // Erlaubt ausschließlich: "zahl:zahl" oder eine Ganzzahl (optional mit führendem '-')
+        if (str.includes(':')) {
+            const match = str.match(/^(\d+)\s*:\s*(\d+)$/);
+            if (!match) return str;
+            const a = parseInt(match[1], 10);
+            const b = parseInt(match[2], 10);
+            return `${a}:${b}`;
+        }
+
+        if (!/^-?\d+$/.test(str)) {
+            return str;
+        }
+
+        const num = parseInt(str, 10);
         if (num > 0) {
-            let loserPts = num;
-            let winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
+            const loserPts = num;
+            const winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
             return `${winnerPts}:${loserPts}`;
         } else if (num < 0) {
-            let loserPts = Math.abs(num);
-            let winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
+            const loserPts = Math.abs(num);
+            const winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
             return `${loserPts}:${winnerPts}`;
         }
-        return str;
+        return '0:0';
     }
 
     function getFilteredOptions(choices, selectedVal, excludedVal) {
@@ -1868,6 +1909,7 @@
     }
 
     function isSetWon(pA, pB) {
+        if (!Number.isInteger(pA) || !Number.isInteger(pB) || pA < 0 || pB < 0) return null;
         if (pA >= 11 && (pA - pB) >= 2) return 'A';
         if (pB >= 11 && (pB - pA) >= 2) return 'B';
         return null;
@@ -1875,12 +1917,29 @@
 
     function parseSatzScore(str) {
         if (!str) return null;
-        let formatted = formatSatzInput(str);
-        const parts = formatted.trim().split(':');
+        const trimmed = str.trim();
+        if (!trimmed) return null;
+
+        // Strikte Prüfung auf gültige Zeichen (keine Buchstaben, keine Sonderzeichen außer ':' und optional führendem '-')
+        if (trimmed.includes(':')) {
+            const match = trimmed.match(/^(\d+)\s*:\s*(\d+)$/);
+            if (!match) return null;
+            const valA = parseInt(match[1], 10);
+            const valB = parseInt(match[2], 10);
+            if (!Number.isInteger(valA) || !Number.isInteger(valB)) return null;
+            return { valA, valB };
+        }
+
+        if (!/^-?\d+$/.test(trimmed)) {
+            return null;
+        }
+
+        const formatted = formatSatzInput(trimmed);
+        const parts = formatted.split(':');
         if (parts.length !== 2) return null;
-        const valA = parseInt(parts[0].trim(), 10);
-        const valB = parseInt(parts[1].trim(), 10);
-        if (isNaN(valA) || isNaN(valB)) return null;
+        const valA = parseInt(parts[0], 10);
+        const valB = parseInt(parts[1], 10);
+        if (!Number.isInteger(valA) || !Number.isInteger(valB)) return null;
         return { valA, valB };
     }
 
@@ -1892,48 +1951,86 @@
 
         matchesDef.forEach((_, idx) => {
             let saetzeA = 0, saetzeB = 0;
-            let matchFinished = false;
             let hasAnyInputs = false;
-            let hasIncompleteInput = false;
+            let hasInvalidSet = false;
+            let hasChronologicalGap = false;
+            let hasExtraSetAfterMatchWon = false;
+            let matchWonInLoop = false;
 
+            const rawValues = [];
             for (let s = 1; s <= 5; s++) {
-                let input = document.getElementById(`m_${idx}_s${s}`);
-                let rawVal = input ? input.value.trim() : '';
-
+                const input = document.getElementById(`m_${idx}_s${s}`);
+                const rawVal = input ? input.value.trim() : '';
+                rawValues.push(rawVal);
                 if (rawVal !== '') {
                     hasAnyInputs = true;
-                    let parsed = parseSatzScore(rawVal);
-                    if (parsed) {
-                        let winner = isSetWon(parsed.valA, parsed.valB);
-                        if (winner === 'A') saetzeA++;
-                        if (winner === 'B') saetzeB++;
-                        if (winner === null) hasIncompleteInput = true;
-                    } else {
-                        hasIncompleteInput = true;
-                    }
-                }
-
-                if (saetzeA === 3 || saetzeB === 3) {
-                    matchFinished = true;
-                    break;
                 }
             }
 
+            // Prüfen, ob in der Reihenfolge 1-5 ein früherer Satz leer ist, während ein späterer Satz befüllt wurde
+            let foundFilledFromRight = false;
+            for (let s = 5; s >= 1; s--) {
+                const val = rawValues[s - 1];
+                if (val !== '') {
+                    foundFilledFromRight = true;
+                } else if (foundFilledFromRight) {
+                    hasChronologicalGap = true;
+                }
+            }
+
+            // Sätze 1 bis 5 chronologisch auswerten
+            for (let s = 1; s <= 5; s++) {
+                const rawVal = rawValues[s - 1];
+                if (rawVal === '') continue;
+
+                if (matchWonInLoop) {
+                    // Nach dem 3. gewonnenen Satz darf kein weiterer Satz erfasst sein
+                    hasExtraSetAfterMatchWon = true;
+                    hasInvalidSet = true;
+                    continue;
+                }
+
+                const parsed = parseSatzScore(rawVal);
+                if (!parsed) {
+                    hasInvalidSet = true;
+                    continue;
+                }
+
+                const winner = isSetWon(parsed.valA, parsed.valB);
+                if (winner === 'A') {
+                    saetzeA++;
+                } else if (winner === 'B') {
+                    saetzeB++;
+                } else {
+                    hasInvalidSet = true;
+                }
+
+                if (saetzeA === 3 || saetzeB === 3) {
+                    matchWonInLoop = true;
+                }
+            }
+
+            const hasThreeWonSets = (saetzeA === 3 || saetzeB === 3);
+            const matchValidAndComplete = hasThreeWonSets && !hasInvalidSet && !hasChronologicalGap && !hasExtraSetAfterMatchWon;
+
             document.getElementById(`m_${idx}_saetze`).innerText = `${saetzeA} : ${saetzeB}`;
-            let pktA = saetzeA === 3 ? 1 : 0;
-            let pktB = saetzeB === 3 ? 1 : 0;
-            document.getElementById(`m_${idx}_punkte`).innerText = `${pktA} : ${pktB}`;
+            let pktA = 0;
+            let pktB = 0;
 
             const card = document.getElementById(`match-card-${idx}`);
             if (card) {
                 card.classList.remove('match-completed', 'match-error');
                 if (overallWinnerReached) {
                     if (hasAnyInputs) card.classList.add('match-error');
-                } else if (matchFinished && !hasIncompleteInput) {
+                } else if (matchValidAndComplete) {
                     if (previousMatchesComplete) {
+                        pktA = saetzeA === 3 ? 1 : 0;
+                        pktB = saetzeB === 3 ? 1 : 0;
                         card.classList.add('match-completed');
-                        totalSaetzeA += saetzeA; totalSaetzeB += saetzeB;
-                        totalPunkteA += pktA; totalPunkteB += pktB;
+                        totalSaetzeA += saetzeA;
+                        totalSaetzeB += saetzeB;
+                        totalPunkteA += pktA;
+                        totalPunkteB += pktB;
                         if (totalPunkteA >= 7 || totalPunkteB >= 7) overallWinnerReached = true;
                     } else {
                         card.classList.add('match-error');
@@ -1943,6 +2040,8 @@
                     previousMatchesComplete = false;
                 }
             }
+
+            document.getElementById(`m_${idx}_punkte`).innerText = `${pktA} : ${pktB}`;
         });
 
         document.getElementById('totalSaetzeCell').innerText = `${totalSaetzeA} : ${totalSaetzeB}`;
