@@ -209,8 +209,11 @@
             border-color: #eab308;
         }
 
+        .no-show-row {
+            margin-bottom: 10px;
+        }
+
         .no-show-btn {
-            margin-top: 6px;
             padding: 5px 10px;
             font-size: 0.78rem;
             font-weight: 600;
@@ -222,8 +225,13 @@
             transition: all 0.15s ease;
         }
 
-        .no-show-btn:hover {
+        .no-show-btn:hover:not(:disabled) {
             background-color: #e2e8f0;
+        }
+
+        .no-show-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
         }
 
         .no-show-btn.active {
@@ -802,11 +810,13 @@
                         <label>Mannschaftsname</label>
                         <select id="heimName"><option value="">Bitte Verein wählen</option></select>
                     </div>
+                    <div class="no-show-row hide-on-pdf">
+                        <button type="button" id="btnHeimNoShow" class="no-show-btn" aria-pressed="false">Heim nicht angetreten</button>
+                    </div>
                     <div class="form-group">
                         <label>Spieler A</label>
                         <select id="spielerA_A"><option value="">Bitte wählen</option></select>
                         <input type="text" id="manual_spielerA_A" class="manual-player-input" placeholder="Spieler A manuell (Nachname, Vorname)" style="display: none;">
-                        <button type="button" id="btnHeimNoShow" class="no-show-btn hide-on-pdf" aria-pressed="false">Heim nicht angetreten</button>
                     </div>
                     <div class="form-group">
                         <label>Spieler B</label>
@@ -845,11 +855,13 @@
                         <label>Mannschaftsname</label>
                         <select id="gastName"><option value="">Bitte Verein wählen</option></select>
                     </div>
+                    <div class="no-show-row hide-on-pdf">
+                        <button type="button" id="btnGastNoShow" class="no-show-btn" aria-pressed="false">Gast nicht angetreten</button>
+                    </div>
                     <div class="form-group">
                         <label>Spieler X</label>
                         <select id="spielerB_A"><option value="">Bitte wählen</option></select>
                         <input type="text" id="manual_spielerB_A" class="manual-player-input" placeholder="Spieler X manuell (Nachname, Vorname)" style="display: none;">
-                        <button type="button" id="btnGastNoShow" class="no-show-btn hide-on-pdf" aria-pressed="false">Gast nicht angetreten</button>
                     </div>
                     <div class="form-group">
                         <label>Spieler Y</label>
