@@ -3,11 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spielbericht Wesermarschpokal</title>
-    <!-- Library für PDF-Darstellung -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <!-- Library für Excel-Import (SheetJS) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <title>Start – Wesermarschpokal</title>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <style>
         :root {
             --bg-color: #f1f5f9;
@@ -15,9 +13,10 @@
             --primary: #0284c7;
             --primary-hover: #0369a1;
             --text-main: #0f172a;
+            --text-muted: #64748b;
             --border-color: #cbd5e1;
             --completed-bg: #dcfce7;
-            --error-bg: #fee2e2;
+            --active-bg: #e0f2fe;
         }
 
         body {
@@ -33,7 +32,7 @@
             margin: 0 auto;
             background: var(--card-bg);
             border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
             padding: 20px;
             position: relative;
         }
@@ -41,7 +40,7 @@
         /* Burger Menu Navigation */
         .burger-menu-container {
             position: absolute;
-            top: 45px;
+            top: 24px;
             left: 20px;
             z-index: 100;
         }
@@ -74,13 +73,15 @@
             background: white;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
             width: 240px;
             padding: 10px 0;
             z-index: 101;
         }
 
-        .drawer-menu.active { display: block; }
+        .drawer-menu.active {
+            display: block;
+        }
 
         .drawer-btn {
             display: block;
@@ -102,15 +103,10 @@
             color: var(--primary);
         }
 
-        .drawer-btn.danger:hover {
-            background-color: #fee2e2;
-            color: #ef4444;
-        }
-
         .header-print {
             border-bottom: 2px solid var(--primary);
             padding-bottom: 8px;
-            margin-bottom: 15px;
+            margin-bottom: 18px;
             text-align: center;
         }
 
@@ -122,2617 +118,414 @@
         }
 
         .header-title p {
-            margin: 2px 0 0 0;
-            color: #64748b;
-            font-size: 0.85rem;
-        }
-
-        /* Navigation Tabs */
-        .nav-tabs {
-            display: flex;
-            gap: 5px;
-            border-bottom: 2px solid var(--border-color);
-            margin-bottom: 20px;
-            align-items: stretch;
-        }
-
-        .tab-btn {
-            flex: 1;
-            padding: 8px 5px;
-            border: none;
-            background: none;
-            font-size: 0.9rem;
+            margin: 4px 0 0 0;
+            color: var(--text-muted);
+            font-size: 0.95rem;
             font-weight: 600;
-            color: #64748b;
-            cursor: pointer;
-            border-bottom: 3px solid transparent;
-            transition: all 0.2s;
-            text-align: center;
+        }
+
+        .live-status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #dcfce7;
+            color: #166534;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #16a34a;
+        }
+
+        .live-list {
             display: flex;
             flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            line-height: 1.2;
+            gap: 10px;
         }
 
-        .tab-btn.active {
-            color: var(--primary);
-            border-bottom-color: var(--primary);
-        }
-
-        .tab-content { display: none; }
-        .tab-content.active { display: block; }
-
-        .grid-2 { display: grid; grid-template-columns: 1fr; gap: 15px; }
-        .grid-3 { display: grid; grid-template-columns: 1fr; gap: 10px; }
-
-        @media (min-width: 600px) {
-            .grid-2 { grid-template-columns: 1fr 1fr; }
-            .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
-        }
-
-        .card-header-flex {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-
-        .form-group { margin-bottom: 10px; }
-        label { display: block; font-weight: 600; margin-bottom: 4px; font-size: 0.85rem; }
-        input, select {
-            width: 100%;
-            padding: 8px;
+        .live-item {
             border: 1px solid var(--border-color);
-            border-radius: 6px;
-            box-sizing: border-box;
-            font-size: 0.9rem;
-            background-color: #fff;
-            -webkit-appearance: none;
-        }
-
-        input:disabled, select:disabled {
-            background-color: #e2e8f0 !important;
-            color: #475569 !important;
-            cursor: not-allowed;
-            opacity: 1;
-        }
-
-        input[type="checkbox"] {
-            -webkit-appearance: checkbox;
-            appearance: checkbox;
-        }
-
-        .manual-player-input {
-            margin-top: 6px;
-            background-color: #fefce8;
-            border-color: #eab308;
-        }
-
-        .no-show-row {
-            margin-bottom: 10px;
-        }
-
-        .no-show-btn {
-            padding: 5px 10px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            border-radius: 6px;
-            border: 1px solid #cbd5e1;
-            background-color: #f8fafc;
-            color: #334155;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .no-show-btn:hover:not(:disabled) {
-            background-color: #e2e8f0;
-        }
-
-        .no-show-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-
-        .no-show-btn.active {
-            background-color: #fee2e2;
-            border-color: #ef4444;
-            color: #991b1b;
-        }
-
-        .double-input-group {
-            display: flex;
-            gap: 8px;
-        }
-        .double-input-group select:first-child {
-            flex: 1;
-        }
-        .double-input-group select:last-child {
-            width: 75px;
-            flex-shrink: 0;
-            font-weight: bold;
-            color: var(--primary);
-            text-align: center;
-        }
-
-        .card {
+            border-radius: 8px;
             background: #f8fafc;
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 14px;
-            margin-bottom: 15px;
-        }
-        .card h3 { margin: 0; color: var(--primary); font-size: 1rem; }
-
-        .btn-system-info {
-            padding: 3px 8px;
-            font-size: 0.75rem;
-            background-color: var(--primary);
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: 600;
-        }
-        .btn-system-info:hover { background-color: var(--primary-hover); }
-
-        .pdf-footer-hint {
-            text-align: center;
-            font-size: 0.8rem;
-            color: #64748b;
-            margin-top: 15px;
-            border-top: 1px solid var(--border-color);
-            padding-top: 10px;
+            overflow: hidden;
+            transition: border-color 0.2s ease;
         }
 
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
+        .live-item.expanded {
+            border-color: var(--primary);
+            background: #ffffff;
+        }
+
+        .live-row-summary {
             width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 1000;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .modal-overlay.active { display: flex; }
-
-        .modal-content {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            max-width: 450px;
-            width: 90%;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-            max-height: 90vh;
-            overflow-y: auto;
-        }
-
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-        }
-
-        .modal-header h3 {
-            margin: 0;
-            color: var(--primary);
-            font-size: 1.1rem;
-        }
-
-        .close-modal {
-            background: none;
             border: none;
-            font-size: 1.2rem;
-            font-weight: bold;
+            background: transparent;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: 2fr auto auto auto;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
             cursor: pointer;
-            color: #64748b;
+            font-size: 0.92rem;
+            color: var(--text-main);
         }
 
-        .modal-body ol {
-            margin: 0;
-            padding-left: 20px;
-            font-size: 0.9rem;
-            line-height: 1.6;
+        .live-row-summary:hover {
+            background-color: #f1f5f9;
         }
 
-        .match-card {
+        .live-matchup {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .live-klasse {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .live-stat {
+            white-space: nowrap;
+            font-weight: 600;
+            font-size: 0.88rem;
             background: #ffffff;
             border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 12px;
-            margin-bottom: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border-radius: 6px;
+            padding: 4px 8px;
         }
 
-        .match-card.match-completed { background-color: var(--completed-bg) !important; }
-        .match-card.match-error { background-color: var(--error-bg) !important; }
+        .live-stat strong {
+            color: var(--primary);
+        }
 
-        .match-top-row {
+        .live-toggle-icon {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            min-width: 18px;
+            text-align: center;
+        }
+
+        .live-details {
+            display: none;
+            padding: 12px 14px;
+            border-top: 1px solid var(--border-color);
+            background: #f8fafc;
+        }
+
+        .live-item.expanded .live-details {
+            display: block;
+        }
+
+        .live-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .match-mini-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 10px;
+            margin-bottom: 6px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-            margin-bottom: 8px;
-        }
-
-        .match-num {
-            font-weight: bold;
-            font-size: 0.9rem;
-            color: #64748b;
-            min-width: 24px;
-        }
-
-        .match-players-info {
-            flex: 1;
+            flex-wrap: wrap;
             font-size: 0.85rem;
         }
 
-        .player-line {
-            display: flex;
-            justify-content: space-between;
-            padding: 2px 0;
+        .match-mini-card.done {
+            background: var(--completed-bg);
         }
 
-        .match-vorgabe-badge {
-            background: #e2e8f0;
-            color: #334155;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            text-align: center;
+        .match-mini-card.current {
+            background: var(--active-bg);
+            border-color: var(--primary);
+        }
+
+        .match-mini-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .match-mini-nr {
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .match-mini-sets {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .match-mini-score {
+            font-weight: 700;
             white-space: nowrap;
         }
 
-        .match-result-box {
-            text-align: right;
-            min-width: 70px;
-        }
-
-        .match-result-box .saetze-val {
-            font-weight: bold;
-            font-size: 0.9rem;
-            display: block;
-        }
-
-        .match-result-box .punkte-val {
-            font-size: 0.8rem;
-            color: var(--primary);
-            font-weight: bold;
-            display: block;
-        }
-
-        .match-satze-row {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 4px;
-            border-top: 1px dashed var(--border-color);
-            padding-top: 8px;
-            margin-top: 6px;
-        }
-
-        .satz-input-group {
+        .empty-state {
             text-align: center;
-        }
-
-        .satz-input-group label {
-            font-size: 0.65rem;
-            color: #64748b;
-            margin-bottom: 2px;
-            display: block;
-            text-align: center;
-        }
-
-        .satz-input-single {
-            width: 100% !important;
-            text-align: center !important;
-            padding: 4px 2px;
-            font-size: 0.85rem;
-            box-sizing: border-box;
-            -webkit-appearance: none;
-        }
-
-        .table-select {
-            padding: 2px 4px;
-            font-size: 0.8rem;
-            margin: 1px 0;
-            border-radius: 4px;
-            -webkit-appearance: none;
-        }
-
-        .summary-card {
-            background: #f1f5f9;
+            padding: 32px 16px;
+            border: 1px dashed var(--border-color);
             border-radius: 8px;
-            padding: 10px 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: bold;
-            font-size: 0.95rem;
-            margin-top: 15px;
+            background: #f8fafc;
+            color: var(--text-muted);
+            font-size: 0.92rem;
         }
 
-        .btn {
-            background-color: var(--primary);
-            color: white;
-            border: none;
-            padding: 10px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
-        .btn:hover { background-color: var(--primary-hover); }
-        .btn-secondary { background-color: #64748b; }
-        .btn-secondary:hover { background-color: #475569; }
-        .btn-success { background-color: #22c55e; }
-        .btn-success:hover { background-color: #16a34a; }
+        @media (max-width: 640px) {
+            .live-row-summary {
+                grid-template-columns: 1fr auto;
+                gap: 6px 8px;
+            }
 
-        .tab-footer-actions {
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
-            align-items: center;
-            gap: 10px;
-            margin-top: 20px;
-        }
+            .live-matchup {
+                grid-column: 1 / -1;
+            }
 
-        .footer-left {
-            justify-self: start;
-        }
-
-        .footer-center {
-            justify-self: center;
-        }
-
-        .footer-right {
-            justify-self: end;
-        }
-
-        .sig-container { position: relative; }
-        
-        canvas.sig-canvas {
-            border: 1px dashed var(--primary);
-            border-radius: 6px;
-            background: #fafafa;
-            cursor: crosshair;
-            width: 100%;
-            height: 120px;
-            touch-action: none;
-            -webkit-user-select: none;
-            display: block;
-        }
-
-        .clear-btn {
-            position: absolute;
-            right: 10px;
-            top: 10px;
-            font-size: 0.7rem;
-            padding: 3px 6px;
-            background: #ef4444;
-            z-index: 10;
-        }
-
-        .alert-box {
-            padding: 10px;
-            background-color: #fee2e2;
-            color: #991b1b;
-            border: 1px solid #f87171;
-            border-radius: 6px;
-            margin-top: 10px;
-            font-size: 0.85rem;
-            display: none;
-        }
-
-        /* PDF EXPORT OPTIMIERUNGEN (2 cm Rand) */
-        .pdf-export-mode {
-            width: 170mm !important;
-            box-sizing: border-box !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: #fff !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
-        }
-
-        .pdf-export-mode .tab-content {
-            display: block !important;
-        }
-
-        .pdf-export-mode .header-print {
-            border-bottom: 1.2px solid var(--primary) !important;
-            padding-bottom: 0.8mm !important;
-            margin-bottom: 1mm !important;
-        }
-
-        .pdf-export-mode .header-title h1 { font-size: 8.5pt !important; }
-        .pdf-export-mode .header-title p { font-size: 5pt !important; margin-bottom: 0 !important; }
-
-        .pdf-export-mode .card {
-            border: 1px solid #cbd5e1 !important;
-            background: #fff !important;
-            padding: 1.5px 3.5px !important;
-            margin-bottom: 0.9mm !important;
-            border-radius: 2px !important;
-        }
-
-        .pdf-export-mode .card h3 { font-size: 6.8pt !important; margin-bottom: 1px !important; }
-
-        .pdf-export-mode .grid-2 {
-            display: grid !important;
-            grid-template-columns: 1fr 1fr !important;
-            gap: 2.5px !important;
-        }
-
-        .pdf-export-mode .grid-3 {
-            display: grid !important;
-            grid-template-columns: 1fr 1fr 1fr !important;
-            gap: 2.5px !important;
-        }
-
-        .pdf-export-mode .form-group {
-            margin-bottom: 0.5px !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-        }
-
-        .pdf-export-mode label {
-            font-size: 5pt !important;
-            margin-bottom: 0 !important;
-        }
-
-        .pdf-export-mode input, .pdf-export-mode select {
-            border: none !important;
-            border-bottom: 1px solid #94a3b8 !important;
-            background: transparent !important;
-            font-size: 5.5pt !important;
-            padding: 0.3px 2px !important;
-            height: auto !important;
-            text-align: right !important;
-            width: 55% !important;
-        }
-
-        .pdf-export-mode .double-input-group {
-            width: 55% !important;
-            justify-content: flex-end !important;
-        }
-
-        .pdf-export-mode .double-input-group select:first-child {
-            width: 70% !important;
-        }
-
-        .pdf-export-mode .double-input-group select:last-child {
-            width: 28% !important;
-        }
-
-        .pdf-export-mode .match-card {
-            padding: 1px 2.5px !important;
-            margin-bottom: 0.6mm !important;
-            font-size: 5pt !important;
-        }
-
-        .pdf-export-mode .match-top-row {
-            margin-bottom: 0.3px !important;
-        }
-
-        .pdf-export-mode .match-num {
-            font-size: 5.5pt !important;
-            min-width: 12px !important;
-        }
-
-        .pdf-export-mode .match-players-info {
-            font-size: 5.5pt !important;
-            display: flex !important;
-            align-items: center !important;
-            gap: 2px !important;
-            flex-wrap: nowrap !important;
-            overflow: hidden !important;
-            text-overflow: ellipsis !important;
-        }
-
-        .pdf-export-mode .player-line {
-            display: inline !important;
-            padding: 0 !important;
-        }
-
-        .pdf-export-mode .player-line-separator {
-            font-weight: bold;
-            color: #64748b;
-            padding: 0 2px;
-        }
-
-        .pdf-export-mode .qttr-span {
-            font-size: 5.5pt !important;
-            color: #64748b !important;
-        }
-
-        .pdf-export-mode .match-vorgabe-badge {
-            padding: 0.3px 2.5px !important;
-            font-size: 4.5pt !important;
-        }
-
-        .pdf-export-mode .match-result-box .saetze-val {
-            font-size: 6pt !important;
-        }
-
-        .pdf-export-mode .match-result-box .punkte-val {
-            font-size: 5.5pt !important;
-        }
-
-        .pdf-export-mode .match-satze-row {
-            padding-top: 0.8px !important;
-            margin-top: 0.8px !important;
-            display: grid !important;
-            grid-template-columns: repeat(5, 1fr) !important;
-            gap: 1.5px !important;
-        }
-
-        .pdf-export-mode .satz-input-group label {
-            font-size: 4pt !important;
-            margin-bottom: 0.1px !important;
-            text-align: center !important;
-        }
-
-        .pdf-export-mode .satz-input-single {
-            font-size: 5pt !important;
-            padding: 0.1px !important;
-            text-align: center !important;
-            width: 100% !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 1.5px !important;
-        }
-
-        .pdf-export-mode .summary-card {
-            padding: 1.5px 4px !important;
-            margin-top: 0.8mm !important;
-            font-size: 6.5pt !important;
-            border-radius: 3px !important;
-        }
-
-        .pdf-export-mode .sig-container {
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            justify-content: center !important;
-            margin: 0 auto !important;
-            width: 80% !important;
-            max-width: 320px !important;
-            padding: 1.5px 3px !important;
-        }
-
-        .pdf-export-mode .sig-container label {
-            font-size: 5pt !important;
-            margin-bottom: 0.4px !important;
-        }
-
-        .pdf-export-mode canvas.sig-canvas {
-            border: 1px solid #94a3b8 !important;
-            height: 36px !important;
-            width: 100% !important;
-            background: #fff !important;
-        }
-
-        .pdf-export-mode .pdf-footer-hint {
-            font-size: 4pt !important;
-            margin-top: 0.4mm !important;
-            padding-top: 0.4mm !important;
-            border-top: 1px solid #cbd5e1 !important;
+            .live-toggle-icon {
+                justify-self: end;
+            }
         }
     </style>
 </head>
 <body>
-
-<div class="container" id="pdfContent">
-    <div class="burger-menu-container hide-on-pdf">
-        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen">
+<div class="container">
+    <div class="burger-menu-container">
+        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen" aria-label="Menü öffnen">
             <span></span>
             <span></span>
             <span></span>
         </button>
         <div class="drawer-menu" id="drawerMenu">
-            <button type="button" class="drawer-btn" id="btnAdminLogin">🔒 Admin</button>
-            <button type="button" class="drawer-btn" id="btnSettings" style="display: none;">⚙️ Einstellungen</button>
+            <a href="Spielformular.html" class="drawer-btn">📝 Spielformular</a>
             <a href="uebersicht_spiele.html" class="drawer-btn">📋 Übersicht Spiele</a>
             <a href="statistik.html" class="drawer-btn">📊 Statistik</a>
-            <button type="button" class="drawer-btn danger" id="btnResetGame">🔄 Spiel zurücksetzen</button>
         </div>
     </div>
 
     <div class="header-print">
         <div class="header-title">
             <h1>Tischtennis Kreisverband Wesermarsch e.V.</h1>
-            <p>Spielformular Wesermarschpokal</p>
+            <p>Aktuelle Live Begegnungen</p>
         </div>
     </div>
 
-    <div class="nav-tabs hide-on-pdf">
-        <button type="button" class="tab-btn active" id="btn-tab1">1. Aufstellung</button>
-        <button type="button" class="tab-btn" id="btn-tab2">2. Spielbericht</button>
-        <button type="button" class="tab-btn" id="btn-tab3"><span>3.</span><span>Abschluss</span></button>
+    <div class="live-status-bar">
+        <span class="live-badge"><span class="live-dot"></span> Live-Räume (max. 6 Std. aktiv)</span>
+        <span id="liveCountLabel">0 aktive Begegnungen</span>
     </div>
 
-    <form id="pokalForm" onsubmit="return false;">
-        <div id="tab1" class="tab-content active">
-            <div class="grid-3 card">
-                <div class="form-group">
-                    <label>Spielklasse</label>
-                    <select id="spielklasse">
-                        <option value="Erwachsene">Erwachsene</option>
-                        <option value="Jugend 19">Jugend 19</option>
-                        <option value="Jugend 15">Jugend 15</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Datum</label>
-                    <input type="date" id="datum">
-                </div>
-                <div class="form-group">
-                    <label>Uhrzeit</label>
-                    <input type="time" id="uhrzeit">
-                </div>
-            </div>
-
-            <div class="card" id="manualVorgabeCard">
-                <h3>Vorgabe</h3>
-                <div class="grid-2" style="margin-top: 8px;">
-                    <div class="form-group">
-                        <label>Vorgabebeginn / Begünstigter</label>
-                        <select id="fixedVorgabeTeam">
-                            <option value="Keine">Keine Vorgabe (0 Punkte)</option>
-                            <option value="Heim">Heim erhält Vorgabe</option>
-                            <option value="Gast">Gast erhält Vorgabe</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label>Vorgabepunkte</label>
-                        <input type="number" id="fixedVorgabeValue" value="1" min="1" max="20" step="1">
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid-2">
-                <div class="card card-team-info">
-                    <div class="card-header-flex">
-                        <h3>Heimmannschaft (ABC)</h3>
-                        <button type="button" class="btn-system-info hide-on-pdf" onclick="openSystemModal()">System</button>
-                    </div>
-                    <div class="form-group">
-                        <label>Mannschaftsname</label>
-                        <select id="heimName"><option value="">Bitte Verein wählen</option></select>
-                    </div>
-                    <div class="no-show-row hide-on-pdf">
-                        <button type="button" id="btnHeimNoShow" class="no-show-btn" aria-pressed="false">Heim nicht angetreten</button>
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler A</label>
-                        <select id="spielerA_A"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_A" class="manual-player-input" placeholder="Spieler A manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler B</label>
-                        <select id="spielerA_B"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_B" class="manual-player-input" placeholder="Spieler B manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler C</label>
-                        <select id="spielerA_C"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_C" class="manual-player-input" placeholder="Spieler C manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Nur Doppel für:</label>
-                        <div class="double-input-group">
-                            <select id="spielerA_D1"><option value="">Keiner (optional)</option></select>
-                            <select id="doppelLetterA1"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select>
-                        </div>
-                        <input type="text" id="manual_spielerA_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Nur Doppel für:</label>
-                        <div class="double-input-group">
-                            <select id="spielerA_D2"><option value="">Keiner (optional)</option></select>
-                            <select id="doppelLetterA2"><option value="B">B</option><option value="A">A</option><option value="C">C</option></select>
-                        </div>
-                        <input type="text" id="manual_spielerA_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)" style="display: none;">
-                    </div>
-                </div>
-
-                <div class="card card-team-info">
-                    <div class="card-header-flex">
-                        <h3>Gastmannschaft (XYZ)</h3>
-                        <button type="button" class="btn-system-info hide-on-pdf" onclick="openSystemModal()">System</button>
-                    </div>
-                    <div class="form-group">
-                        <label>Mannschaftsname</label>
-                        <select id="gastName"><option value="">Bitte Verein wählen</option></select>
-                    </div>
-                    <div class="no-show-row hide-on-pdf">
-                        <button type="button" id="btnGastNoShow" class="no-show-btn" aria-pressed="false">Gast nicht angetreten</button>
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler X</label>
-                        <select id="spielerB_A"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_A" class="manual-player-input" placeholder="Spieler X manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler Y</label>
-                        <select id="spielerB_B"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_B" class="manual-player-input" placeholder="Spieler Y manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Spieler Z</label>
-                        <select id="spielerB_C"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_C" class="manual-player-input" placeholder="Spieler Z manuell (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Nur Doppel für:</label>
-                        <div class="double-input-group">
-                            <select id="spielerB_D1"><option value="">Keiner (optional)</option></select>
-                            <select id="doppelLetterB1"><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select>
-                        </div>
-                        <input type="text" id="manual_spielerB_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)" style="display: none;">
-                    </div>
-                    <div class="form-group">
-                        <label>Nur Doppel für:</label>
-                        <div class="double-input-group">
-                            <select id="spielerB_D2"><option value="">Keiner (optional)</option></select>
-                            <select id="doppelLetterB2"><option value="Y">Y</option><option value="X">X</option><option value="Z">Z</option></select>
-                        </div>
-                        <input type="text" id="manual_spielerB_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)" style="display: none;">
-                    </div>
-                </div>
-            </div>
-            <div style="text-align: right; margin-top: 10px;" class="hide-on-pdf">
-                <button type="button" class="btn" id="go-tab2">Weiter zu Spielbericht &rarr;</button>
-            </div>
-        </div>
-
-        <div id="tab2" class="tab-content">
-            <div id="matchCardContainer"></div>
-            
-            <div class="summary-card">
-                <span>Gesamtergebnis:</span>
-                <div>
-                    <span id="totalSaetzeCell">0 : 0</span> &nbsp;|&nbsp; 
-                    <span id="totalPunkteCell" style="color: var(--primary);">0 : 0</span>
-                </div>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; margin-top: 15px;" class="hide-on-pdf">
-                <button type="button" class="btn btn-secondary" id="back-tab1">&larr; Zurück</button>
-                <button type="button" class="btn" id="go-tab3">Weiter zu Abschluss &rarr;</button>
-            </div>
-        </div>
-
-        <div id="tab3" class="tab-content">
-            <div class="card">
-                <h3>Endergebnis</h3>
-                <div class="grid-2">
-                    <div class="form-group">
-                        <label>Sieger (Automatisch bei 7 Pkt.)</label>
-                        <input type="text" id="sieger" readonly style="font-weight: bold; background: #f1f5f9;">
-                    </div>
-                    <div class="form-group">
-                        <label>Spielende (Uhrzeit) *</label>
-                        <input type="time" id="spielende">
-                    </div>
-                    <div class="form-group">
-                        <label>Endstand Sätze</label>
-                        <input type="text" id="endSaetze" readonly style="background: #f1f5f9;">
-                    </div>
-                    <div class="form-group">
-                        <label>Endstand Punkte</label>
-                        <input type="text" id="endPunkte" readonly style="background: #f1f5f9; font-weight: bold;">
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid-2">
-                <div class="card sig-container">
-                    <label>Unterschrift Heimmannschaft *</label>
-                    <button type="button" class="btn clear-btn hide-on-pdf" id="clearCanvasA">Löschen</button>
-                    <canvas id="sigCanvasA" class="sig-canvas"></canvas>
-                </div>
-                <div class="card sig-container">
-                    <label>Unterschrift Gastmannschaft *</label>
-                    <button type="button" class="btn clear-btn hide-on-pdf" id="clearCanvasB">Löschen</button>
-                    <canvas id="sigCanvasB" class="sig-canvas"></canvas>
-                </div>
-            </div>
-
-            <div id="validationAlert" class="alert-box"></div>
-
-            <div class="tab-footer-actions hide-on-pdf">
-                <div class="footer-left">
-                    <button type="button" class="btn btn-secondary" id="back-tab2">&larr; Zurück</button>
-                </div>
-                <div class="footer-center">
-                    <button type="button" id="btnPdfPrint" class="btn btn-success">PDF Report</button>
-                </div>
-                <div class="footer-right">
-                    <button type="button" id="btnAbschliessen" class="btn">Abschließen</button>
-                </div>
-            </div>
-        </div>
-    </form>
-
-    <div id="pdfFooterHint" class="pdf-footer-hint">Die Vorgabe wurde mit Ligenzugehörigkeit errechnet</div>
-</div>
-
-<div class="modal-overlay hide-on-pdf" id="systemModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Spielsystem Wesermarschpokal</h3>
-            <button type="button" class="close-modal" onclick="closeSystemModal()">&times;</button>
-        </div>
-        <div class="modal-body">
-            <ol>
-                <li>A/B – X/Y</li>
-                <li>C – Z</li>
-                <li>B/C – Y/Z</li>
-                <li>A – X</li>
-                <li>A/C – X/Z</li>
-                <li>B – Y</li>
-                <li>A – Z</li>
-                <li>C – X</li>
-                <li>B – Z</li>
-                <li>C – Y</li>
-                <li>B – X</li>
-                <li>A – Y</li>
-                <li>Freies Doppel</li>
-            </ol>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay hide-on-pdf" id="adminLoginModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Admin Login</h3>
-            <button type="button" class="close-modal" onclick="closeAdminModal()">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div class="form-group">
-                <label>Benutzername</label>
-                <input type="text" id="adminUser" placeholder="Benutzername">
-            </div>
-            <div class="form-group">
-                <label>Passwort</label>
-                <input type="password" id="adminPass" placeholder="Passwort">
-            </div>
-            <div id="loginError" style="color: #ef4444; font-size: 0.8rem; margin-bottom: 8px; display: none;">Falsche Anmeldedaten!</div>
-            <button type="button" class="btn" style="width: 100%; margin-top: 10px;" onclick="checkAdminLogin()">Einloggen</button>
-        </div>
-    </div>
-</div>
-
-<div class="modal-overlay hide-on-pdf" id="settingsModal">
-    <div class="modal-content">
-        <div class="modal-header">
-            <h3>Einstellungen</h3>
-            <button type="button" class="close-modal" onclick="closeSettingsModal()">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div class="form-group" style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px;">
-                <input type="checkbox" id="toggleQttrVorgabe" style="width: 20px; height: 20px; cursor: pointer;">
-                <label for="toggleQttrVorgabe" style="cursor: pointer; margin: 0; font-weight: 500;">Vorgabe mit QTTR Wert errechnen</label>
-            </div>
-            <div class="form-group">
-                <label for="stepErwachsene">Schrittweite Erwachsene (Punkte)</label>
-                <input type="number" id="stepErwachsene" value="35" min="1" step="1">
-            </div>
-            <div class="form-group">
-                <label for="stepJugend19">Schrittweite Jugend 19 (Punkte)</label>
-                <input type="number" id="stepJugend19" value="35" min="1" step="1">
-            </div>
-            <div class="form-group">
-                <label for="stepJugend15">Schrittweite Jugend 15 (Punkte)</label>
-                <input type="number" id="stepJugend15" value="35" min="1" step="1">
-            </div>
-            <div class="form-group">
-                <label for="maxVorgabeInput">Maximale Vorgabepunkte (QTTR)</label>
-                <input type="number" id="maxVorgabeInput" value="6" min="0" max="20" step="1">
-            </div>
-            <button type="button" class="btn" style="width: 100%; margin-top: 15px;" onclick="saveSettings()">Speichern & Übernehmen</button>
-        </div>
+    <div id="liveGamesList" class="live-list">
+        <div class="empty-state">Lade aktuelle Live-Begegnungen …</div>
     </div>
 </div>
 
 <script>
-    // GitHub Konfiguration (Sicher aufgeteilter Fine-grained Token)
-    const GITHUB_USER = 'Wesermarschpokal';
-    const GITHUB_REPO = 'Wesermarschpokal';
-    const _p1 = 'github_pat_11CUSO2KI0VGovdQm2Sv49_';
-    const _p2 = '015qmj0OZcYk0muujOBLif4A1AMPCg3KRqDG7BJbNwbXMFTLQKJaZEW6GP8';
-    const MANUAL_PLAYER_OPTION = '__MANUAL_PLAYER__';
-    const DRAFT_STORAGE_KEY = 'wesermarsch_pokal_draft_state';
+    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+    const FIREBASE_CONFIG = {
+        apiKey: '',
+        authDomain: '',
+        databaseURL: '',
+        projectId: '',
+        storageBucket: '',
+        messagingSenderId: '',
+        appId: ''
+    };
 
-    const HEIM_NICHT_ANGETRETEN_TEXT = 'Heim nicht angetreten';
-    const GAST_NICHT_ANGETRETEN_TEXT = 'Gast nicht angetreten';
+    const expandedRoomIds = new Set();
+    let latestRooms = [];
+    let dbRef = null;
 
-    function getGitHubToken() {
-        return _p1 + _p2;
+    function isFirebaseConfigured() {
+        return Boolean(FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.apiKey);
     }
 
-    let isRestoringDraft = false;
-    let qttrVorgabeActive = false;
-    let stepErwachsene = 35;
-    let stepJugend19 = 35;
-    let stepJugend15 = 35;
-    let maxVorgabe = 6;
-    let isAdminLoggedIn = false;
-    let uploadedFingerprint = '';
-    let heimNotPresent = false;
-    let gastNotPresent = false;
+    function pruneExpiredRooms(roomsObj) {
+        if (!roomsObj || typeof roomsObj !== 'object') return [];
+        const now = Date.now();
+        const activeRooms = [];
 
-    const matchesDef = [
-        { type: 'doppel', keysA: ['A', 'B'], keysB: ['X', 'Y'] },
-        { type: 'einzel', keyA: 'C', keyB: 'Z' },
-        { type: 'doppel', keysA: ['B', 'C'], keysB: ['Y', 'Z'] },
-        { type: 'einzel', keyA: 'A', keyB: 'X' },
-        { type: 'doppel', keysA: ['A', 'C'], keysB: ['X', 'Z'] },
-        { type: 'einzel', keyA: 'B', keyB: 'Y' },
-        { type: 'einzel', keyA: 'A', keyB: 'Z' },
-        { type: 'einzel', keyA: 'C', keyB: 'X' },
-        { type: 'einzel', keyA: 'B', keyB: 'Z' },
-        { type: 'einzel', keyA: 'C', keyB: 'Y' },
-        { type: 'einzel', keyA: 'B', keyB: 'X' },
-        { type: 'einzel', keyA: 'A', keyB: 'Y' },
-        { type: 'frei' }
-    ];
+        Object.entries(roomsObj).forEach(([roomId, data]) => {
+            if (!data || typeof data !== 'object') return;
+            const updatedAt = Number(data.updatedAt || data.createdAt || 0);
+            const isExpired = !updatedAt || (now - updatedAt) > SIX_HOURS_MS;
 
-    let sigSignedA = false;
-    let sigSignedB = false;
-
-    function isHeimNotPresent() {
-        return Boolean(heimNotPresent);
-    }
-
-    function isGastNotPresent() {
-        return Boolean(gastNotPresent);
-    }
-
-    function updateNoShowButtonsUI() {
-        const btnHeim = document.getElementById('btnHeimNoShow');
-        const btnGast = document.getElementById('btnGastNoShow');
-
-        if (btnHeim) {
-            btnHeim.classList.toggle('active', heimNotPresent);
-            btnHeim.setAttribute('aria-pressed', heimNotPresent ? 'true' : 'false');
-            btnHeim.disabled = gastNotPresent;
-        }
-        if (btnGast) {
-            btnGast.classList.toggle('active', gastNotPresent);
-            btnGast.setAttribute('aria-pressed', gastNotPresent ? 'true' : 'false');
-            btnGast.disabled = heimNotPresent;
-        }
-    }
-
-    function toggleHeimNoShow() {
-        checkAdminLockOnInput();
-        if (!heimNotPresent && gastNotPresent) {
-            gastNotPresent = false;
-        }
-        heimNotPresent = !heimNotPresent;
-        updateNoShowButtonsUI();
-        updatePlayerDropdowns();
-        renderMatchTable();
-        saveDraftToLocalStorage();
-    }
-
-    function toggleGastNoShow() {
-        checkAdminLockOnInput();
-        if (!gastNotPresent && heimNotPresent) {
-            heimNotPresent = false;
-        }
-        gastNotPresent = !gastNotPresent;
-        updateNoShowButtonsUI();
-        updatePlayerDropdowns();
-        renderMatchTable();
-        saveDraftToLocalStorage();
-    }
-
-    function getCanvasDataUrl(canvasId, isSigned) {
-        if (!isSigned) return '';
-        const canvas = document.getElementById(canvasId);
-        if (!canvas || canvas.width === 0 || canvas.height === 0) return '';
-        try {
-            return canvas.toDataURL('image/png');
-        } catch (e) {
-            return '';
-        }
-    }
-
-    function drawDataUrlToCanvas(canvasId, dataUrl, flagName) {
-        const canvas = document.getElementById(canvasId);
-        if (!canvas || !dataUrl) return;
-        resizeCanvas(canvas);
-        const ctx = canvas.getContext('2d');
-        const img = new Image();
-        img.onload = () => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            if (flagName === 'A') sigSignedA = true;
-            else sigSignedB = true;
-        };
-        img.src = dataUrl;
-    }
-
-    function getGameFingerprint() {
-        const record = buildGameRecord();
-        const { id, timestamp, ...comparable } = record;
-        return JSON.stringify(comparable);
-    }
-
-    function saveDraftToLocalStorage() {
-        if (isRestoringDraft) return;
-        try {
-            const setInputs = {};
-            matchesDef.forEach((_, idx) => {
-                for (let s = 1; s <= 5; s++) {
-                    const el = document.getElementById(`m_${idx}_s${s}`);
-                    if (el) setInputs[`m_${idx}_s${s}`] = el.value;
+            if (isExpired) {
+                if (dbRef) {
+                    dbRef.child(roomId).remove().catch(() => {});
                 }
-            });
-
-            const fieldIds = [
-                'spielklasse', 'datum', 'uhrzeit',
-                'fixedVorgabeTeam', 'fixedVorgabeValue',
-                'heimName', 'gastName',
-                'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2',
-                'manual_spielerA_A', 'manual_spielerA_B', 'manual_spielerA_C', 'manual_spielerA_D1', 'manual_spielerA_D2',
-                'doppelLetterA1', 'doppelLetterA2',
-                'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2',
-                'manual_spielerB_A', 'manual_spielerB_B', 'manual_spielerB_C', 'manual_spielerB_D1', 'manual_spielerB_D2',
-                'doppelLetterB1', 'doppelLetterB2',
-                'spielende'
-            ];
-
-            const fields = {};
-            fieldIds.forEach(id => {
-                const el = document.getElementById(id);
-                if (el) fields[id] = el.value;
-            });
-
-            const freeDouble = {
-                m_12_d_a1: document.getElementById('m_12_d_a1')?.value || '',
-                m_12_d_a2: document.getElementById('m_12_d_a2')?.value || '',
-                m_12_d_b1: document.getElementById('m_12_d_b1')?.value || '',
-                m_12_d_b2: document.getElementById('m_12_d_b2')?.value || ''
-            };
-
-            const draft = {
-                fields,
-                freeDouble,
-                setInputs,
-                heimNotPresent,
-                gastNotPresent,
-                sigA: getCanvasDataUrl('sigCanvasA', sigSignedA),
-                sigB: getCanvasDataUrl('sigCanvasB', sigSignedB),
-                uploadedFingerprint
-            };
-
-            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-        } catch (e) {
-            console.warn('Entwurf konnte nicht im localStorage gespeichert werden:', e);
-        }
-    }
-
-    function restoreDraftFromLocalStorage() {
-        try {
-            const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
-            if (!raw) return false;
-            const draft = JSON.parse(raw);
-            if (!draft || typeof draft !== 'object') return false;
-
-            isRestoringDraft = true;
-            uploadedFingerprint = draft.uploadedFingerprint || '';
-            heimNotPresent = Boolean(draft.heimNotPresent);
-            gastNotPresent = Boolean(draft.gastNotPresent && !heimNotPresent);
-
-            const fields = draft.fields || {};
-            if (fields.spielklasse) {
-                const skEl = document.getElementById('spielklasse');
-                if (skEl) skEl.value = fields.spielklasse;
-            }
-            if (fields.fixedVorgabeTeam) {
-                const ftEl = document.getElementById('fixedVorgabeTeam');
-                if (ftEl) ftEl.value = fields.fixedVorgabeTeam;
-            }
-            if (fields.fixedVorgabeValue !== undefined) {
-                const fvEl = document.getElementById('fixedVorgabeValue');
-                if (fvEl) fvEl.value = fields.fixedVorgabeValue;
-            }
-            if (fields.datum !== undefined) document.getElementById('datum').value = fields.datum;
-            if (fields.uhrzeit !== undefined) document.getElementById('uhrzeit').value = fields.uhrzeit;
-            if (fields.spielende !== undefined) document.getElementById('spielende').value = fields.spielende;
-
-            updateClubDropdowns();
-            if (fields.heimName) {
-                const hEl = document.getElementById('heimName');
-                if ([...hEl.options].some(o => o.value === fields.heimName)) hEl.value = fields.heimName;
-            }
-            if (fields.gastName) {
-                const gEl = document.getElementById('gastName');
-                if ([...gEl.options].some(o => o.value === fields.gastName)) gEl.value = fields.gastName;
+                return;
             }
 
-            updateClubDropdowns();
-            if (fields.heimName) {
-                const hEl = document.getElementById('heimName');
-                if ([...hEl.options].some(o => o.value === fields.heimName)) hEl.value = fields.heimName;
-            }
-            if (fields.gastName) {
-                const gEl = document.getElementById('gastName');
-                if ([...gEl.options].some(o => o.value === fields.gastName)) gEl.value = fields.gastName;
-            }
-
-            updateNoShowButtonsUI();
-            updatePlayerDropdowns();
-
-            const playerSelectIds = [
-                'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2',
-                'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'
-            ];
-            playerSelectIds.forEach(id => {
-                const sel = document.getElementById(id);
-                if (sel && fields[id] !== undefined) {
-                    if ([...sel.options].some(o => o.value === fields[id])) {
-                        sel.value = fields[id];
-                    }
-                    toggleManualInput(id);
-                    const manualEl = document.getElementById(`manual_${id}`);
-                    if (manualEl && fields[`manual_${id}`] !== undefined) {
-                        manualEl.value = fields[`manual_${id}`];
-                    }
+            if (data.status === 'finished') {
+                if (dbRef) {
+                    dbRef.child(roomId).remove().catch(() => {});
                 }
-            });
-
-            ['doppelLetterA1', 'doppelLetterA2', 'doppelLetterB1', 'doppelLetterB2'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el && fields[id]) el.value = fields[id];
-            });
-
-            updatePlayerDropdowns();
-            renderMatchTable();
-
-            const freeDouble = draft.freeDouble || {};
-            ['m_12_d_a1', 'm_12_d_a2', 'm_12_d_b1', 'm_12_d_b2'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el && !el.disabled && freeDouble[id] && [...el.options].some(o => o.value === freeDouble[id])) {
-                    el.value = freeDouble[id];
-                }
-            });
-
-            const setInputs = draft.setInputs || {};
-            Object.keys(setInputs).forEach(id => {
-                const el = document.getElementById(id);
-                if (el && setInputs[id] !== undefined) {
-                    el.value = setInputs[id];
-                }
-            });
-
-            calculateMatches();
-
-            if (draft.sigA) drawDataUrlToCanvas('sigCanvasA', draft.sigA, 'A');
-            if (draft.sigB) drawDataUrlToCanvas('sigCanvasB', draft.sigB, 'B');
-
-            isRestoringDraft = false;
-            return true;
-        } catch (e) {
-            isRestoringDraft = false;
-            console.warn('Entwurf konnte nicht wiederhergestellt werden:', e);
-            return false;
-        }
-    }
-
-    function openSystemModal() { document.getElementById('systemModal').classList.add('active'); }
-    function closeSystemModal() { document.getElementById('systemModal').classList.remove('active'); }
-
-    function openAdminModal() { 
-        const drawer = document.getElementById('drawerMenu');
-        if (drawer) drawer.classList.remove('active');
-        document.getElementById('adminUser').value = '';
-        document.getElementById('adminPass').value = '';
-        document.getElementById('loginError').style.display = 'none';
-        document.getElementById('adminLoginModal').classList.add('active'); 
-    }
-    function closeAdminModal() { document.getElementById('adminLoginModal').classList.remove('active'); }
-
-    function checkAdminLogin() {
-        const u = document.getElementById('adminUser').value.trim();
-        const p = document.getElementById('adminPass').value.trim();
-        if (u === 'Admin' && p === 'Adminwmpokal') {
-            closeAdminModal();
-            isAdminLoggedIn = true;
-            document.getElementById('btnSettings').style.display = 'block';
-            alert('Login erfolgreich!');
-        } else {
-            document.getElementById('loginError').style.display = 'block';
-        }
-    }
-
-    function checkAdminLockOnInput() {
-        if (isAdminLoggedIn) {
-            isAdminLoggedIn = false;
-            const btnSettings = document.getElementById('btnSettings');
-            if (btnSettings) btnSettings.style.display = 'none';
-        }
-    }
-
-    function openSettingsModal() {
-        const drawer = document.getElementById('drawerMenu');
-        if (drawer) drawer.classList.remove('active');
-
-        const toggleEl = document.getElementById('toggleQttrVorgabe');
-        if (toggleEl) {
-            toggleEl.disabled = false;
-            toggleEl.checked = Boolean(qttrVorgabeActive);
-        }
-
-        document.getElementById('stepErwachsene').value = stepErwachsene;
-        document.getElementById('stepJugend19').value = stepJugend19;
-        document.getElementById('stepJugend15').value = stepJugend15;
-        document.getElementById('maxVorgabeInput').value = maxVorgabe;
-        document.getElementById('settingsModal').classList.add('active');
-    }
-    function closeSettingsModal() { document.getElementById('settingsModal').classList.remove('active'); }
-
-    function loadSettings() {
-        qttrVorgabeActive = localStorage.getItem('wesermarsch_qttr_vorgabe') === 'true';
-        stepErwachsene = parseInt(localStorage.getItem('wesermarsch_step_erwachsene'), 10) || 35;
-        stepJugend19 = parseInt(localStorage.getItem('wesermarsch_step_jugend19'), 10) || 35;
-        stepJugend15 = parseInt(localStorage.getItem('wesermarsch_step_jugend15'), 10) || 35;
-        maxVorgabe = parseInt(localStorage.getItem('wesermarsch_max_vorgabe'), 10) || 6;
-    }
-
-    function getSelectedTeamDisplayName(selectId) {
-        const sel = document.getElementById(selectId);
-        if (!sel || sel.selectedIndex <= 0) return selectId === 'heimName' ? 'Heim' : 'Gast';
-        return sel.options[sel.selectedIndex].text.trim();
-    }
-
-    async function uploadGameToGitHub(gameRecord, pdfDataUri = '', fingerprint = '') {
-        try {
-            const fileName = `archiv/spiel_${Date.now()}.json`;
-            const fileContentObj = {
-                ...gameRecord,
-                pdfData: pdfDataUri
-            };
-            
-            const jsonString = JSON.stringify(fileContentObj, null, 2);
-            const base64Content = btoa(unescape(encodeURIComponent(jsonString)));
-
-            const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${fileName}`;
-
-            const response = await fetch(url, {
-                method: 'PUT',
-                headers: {
-                    'Authorization': `Bearer ${getGitHubToken()}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    message: `Neuer Spielbericht hinzugefügt: ${gameRecord.heimName} vs ${gameRecord.gastName}`,
-                    content: base64Content
-                })
-            });
-
-            if (!response.ok) {
-                let errorText = response.statusText;
-                try {
-                    const errData = await response.json();
-                    if (errData && errData.message) errorText = errData.message;
-                } catch (err) {}
-                throw new Error(`Status ${response.status}: ${errorText}`);
+                return;
             }
 
-            if (fingerprint) {
-                uploadedFingerprint = fingerprint;
-                saveDraftToLocalStorage();
-            }
-
-            console.log("Spielbericht erfolgreich auf GitHub gespeichert!");
-            alert("Spielbericht erfolgreich online im Archiv gespeichert!");
-            return true;
-
-        } catch (e) {
-            console.error("Fehler beim Speichern auf GitHub:", e);
-            alert("Fehler beim Speichern auf GitHub:\n" + e.message);
-            return false;
-        }
-    }
-
-    function buildGameRecord() {
-        const datum = document.getElementById('datum').value || '';
-        const uhrzeit = document.getElementById('uhrzeit').value || '';
-        const heimName = getSelectedTeamDisplayName('heimName');
-        const gastName = getSelectedTeamDisplayName('gastName');
-        const spielklasse = document.getElementById('spielklasse').value || 'Erwachsene';
-        const heimNoShow = isHeimNotPresent();
-        const gastNoShow = isGastNotPresent();
-
-        let totalBaelleA = 0, totalBaelleB = 0;
-        const matchesDetail = matchesDef.map((m, idx) => {
-            let saetzeA = 0;
-            let saetzeB = 0;
-            const sets = [];
-            let finished = false;
-
-            if (heimNoShow) {
-                if (idx < 7) {
-                    finished = true;
-                }
-            } else if (gastNoShow) {
-                if (idx < 7) {
-                    finished = true;
-                }
-            } else {
-                let hasGap = false;
-                let hasInvalid = false;
-                let extraSetAfterWin = false;
-                let wonBefore = false;
-
-                for (let s = 1; s <= 5; s++) {
-                    const el = document.getElementById(`m_${idx}_s${s}`);
-                    const raw = el ? el.value.trim() : '';
-                    if (!raw) continue;
-
-                    if (wonBefore) {
-                        extraSetAfterWin = true;
-                    }
-
-                    const parsed = parseSatzScore(raw);
-                    if (parsed) {
-                        totalBaelleA += parsed.valA;
-                        totalBaelleB += parsed.valB;
-                        sets.push(`${parsed.valA}:${parsed.valB}`);
-                        const winner = isSetWon(parsed.valA, parsed.valB);
-                        if (winner === 'A') saetzeA++;
-                        else if (winner === 'B') saetzeB++;
-                        else hasInvalid = true;
-                    } else {
-                        hasInvalid = true;
-                        sets.push(raw);
-                    }
-
-                    if (saetzeA === 3 || saetzeB === 3) {
-                        wonBefore = true;
-                    }
-                }
-
-                let seenFilled = false;
-                for (let s = 5; s >= 1; s--) {
-                    const raw = (document.getElementById(`m_${idx}_s${s}`)?.value || '').trim();
-                    if (raw !== '') {
-                        seenFilled = true;
-                    } else if (seenFilled && !wonBefore) {
-                        hasGap = true;
-                    }
-                }
-
-                finished = (saetzeA === 3 || saetzeB === 3) && !hasGap && !hasInvalid && !extraSetAfterWin;
-            }
-
-            let playerA = '';
-            let playerB = '';
-            if (m.type === 'einzel') {
-                playerA = getPlayerName('A', m.keyA, false);
-                playerB = getPlayerName('B', m.keyB, false);
-            } else if (m.type === 'doppel') {
-                playerA = `${getPlayerName('A', m.keysA[0], true)} / ${getPlayerName('A', m.keysA[1], true)}`;
-                playerB = `${getPlayerName('B', m.keysB[0], true)} / ${getPlayerName('B', m.keysB[1], true)}`;
-            } else if (m.type === 'frei') {
-                const fa1 = document.getElementById('m_12_d_a1')?.value || getPlayerName('A', 'A', true);
-                const fa2 = document.getElementById('m_12_d_a2')?.value || getPlayerName('A', 'B', true);
-                const fb1 = document.getElementById('m_12_d_b1')?.value || getPlayerName('B', 'X', true);
-                const fb2 = document.getElementById('m_12_d_b2')?.value || getPlayerName('B', 'Y', true);
-                playerA = `${fa1} / ${fa2}`;
-                playerB = `${fb1} / ${fb2}`;
-            }
-
-            let punkteA = 0;
-            let punkteB = 0;
-            if (heimNoShow) {
-                punkteB = idx < 7 ? 1 : 0;
-            } else if (gastNoShow) {
-                punkteA = idx < 7 ? 1 : 0;
-            } else {
-                punkteA = finished && saetzeA === 3 ? 1 : 0;
-                punkteB = finished && saetzeB === 3 ? 1 : 0;
-            }
-
-            return {
-                nr: idx + 1,
-                type: m.type,
-                playerA,
-                playerB,
-                saetzeA,
-                saetzeB,
-                punkteA,
-                punkteB,
-                finished,
-                sets
-            };
+            activeRooms.push({ roomId, ...data, updatedAt });
         });
 
-        const totalSaetze = document.getElementById('totalSaetzeCell').innerText || '0 : 0';
-        const totalPunkte = document.getElementById('totalPunkteCell').innerText || '0 : 0';
-
-        return {
-            id: `spiel_${Date.now()}`,
-            datum: datum,
-            uhrzeit: uhrzeit,
-            heimName: heimName,
-            gastName: gastName,
-            spielklasse: spielklasse,
-            baelle: `${totalBaelleA} : ${totalBaelleB}`,
-            saetze: totalSaetze,
-            punkte: totalPunkte,
-            aufstellung: {
-                heim: {
-                    A: getPlayerName('A', 'A', false),
-                    B: getPlayerName('A', 'B', false),
-                    C: getPlayerName('A', 'C', false)
-                },
-                gast: {
-                    X: getPlayerName('B', 'X', false),
-                    Y: getPlayerName('B', 'Y', false),
-                    Z: getPlayerName('B', 'Z', false)
-                }
-            },
-            matches: matchesDetail,
-            timestamp: Date.now()
-        };
+        activeRooms.sort((a, b) => b.updatedAt - a.updatedAt);
+        return activeRooms;
     }
 
-    async function saveFinishedGameToArchive(pdfDataUri = '', fingerprint = '') {
-        try {
-            const gameRecord = buildGameRecord();
-            return await uploadGameToGitHub(gameRecord, pdfDataUri, fingerprint);
-        } catch (e) {
-            console.error("Fehler beim Vorbereiten des Spielberichts:", e);
-            return false;
-        }
+    function escapeHtml(text) {
+        return String(text ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
     }
 
-    function updatePdfFooterHint() {
-        const hintEl = document.getElementById('pdfFooterHint');
-        if (hintEl) {
-            hintEl.innerText = qttrVorgabeActive ? "Die Vorgabe wurde mit QTTR-Werten errechnet" : "Die Vorgabe wurde mit Ligenzugehörigkeit errechnet";
-        }
-    }
+    function renderLiveRooms(rooms) {
+        latestRooms = rooms;
+        const listEl = document.getElementById('liveGamesList');
+        const countEl = document.getElementById('liveCountLabel');
 
-    function applyQttrUIVisibility() {
-        const manualCard = document.getElementById('manualVorgabeCard');
-        if (manualCard) {
-            manualCard.style.display = qttrVorgabeActive ? 'none' : 'block';
-        }
-    }
-
-    function saveSettings() {
-        const toggleEl = document.getElementById('toggleQttrVorgabe');
-        qttrVorgabeActive = toggleEl ? Boolean(toggleEl.checked) : false;
-        stepErwachsene = parseInt(document.getElementById('stepErwachsene').value, 10) || 35;
-        stepJugend19 = parseInt(document.getElementById('stepJugend19').value, 10) || 35;
-        stepJugend15 = parseInt(document.getElementById('stepJugend15').value, 10) || 35;
-        maxVorgabe = parseInt(document.getElementById('maxVorgabeInput').value, 10) || 6;
-
-        localStorage.setItem('wesermarsch_qttr_vorgabe', qttrVorgabeActive ? 'true' : 'false');
-        localStorage.setItem('wesermarsch_step_erwachsene', stepErwachsene);
-        localStorage.setItem('wesermarsch_step_jugend19', stepJugend19);
-        localStorage.setItem('wesermarsch_step_jugend15', stepJugend15);
-        localStorage.setItem('wesermarsch_max_vorgabe', maxVorgabe);
-
-        closeSettingsModal();
-        applyQttrUIVisibility();
-        updatePdfFooterHint();
-        renderMatchTable();
-        saveDraftToLocalStorage();
-    }
-
-    function switchTab(tabId) {
-        document.querySelectorAll('.tab-content').forEach(el => {
-            el.classList.remove('active');
-            el.style.display = 'none';
-        });
-        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-        
-        const activeTab = document.getElementById(tabId);
-        if (activeTab) {
-            activeTab.classList.add('active');
-            activeTab.style.display = 'block';
-        }
-        
-        const activeBtn = document.getElementById(`btn-${tabId}`);
-        if (activeBtn) activeBtn.classList.add('active');
-
-        if (tabId === 'tab3') {
-            const savedSigA = sigSignedA ? getCanvasDataUrl('sigCanvasA', true) : '';
-            const savedSigB = sigSignedB ? getCanvasDataUrl('sigCanvasB', true) : '';
-            setTimeout(() => {
-                resizeCanvas(document.getElementById('sigCanvasA'));
-                resizeCanvas(document.getElementById('sigCanvasB'));
-                if (savedSigA) drawDataUrlToCanvas('sigCanvasA', savedSigA, 'A');
-                if (savedSigB) drawDataUrlToCanvas('sigCanvasB', savedSigB, 'B');
-            }, 50);
-        }
-    }
-
-    function getEffectivePlayerValue(selectId) {
-        if (selectId.startsWith('spielerA_') && isHeimNotPresent()) {
-            return HEIM_NICHT_ANGETRETEN_TEXT;
-        }
-        if (selectId.startsWith('spielerB_') && isGastNotPresent()) {
-            return GAST_NICHT_ANGETRETEN_TEXT;
+        if (countEl) {
+            countEl.textContent = `${rooms.length} ${rooms.length === 1 ? 'aktive Begegnung' : 'aktive Begegnungen'}`;
         }
 
-        const sel = document.getElementById(selectId);
-        const manualInput = document.getElementById(`manual_${selectId}`);
-        if (!sel) return '';
+        if (!listEl) return;
 
-        if (sel.value === MANUAL_PLAYER_OPTION) {
-            return manualInput ? manualInput.value.trim() : '';
-        }
-        return sel.value.trim();
-    }
-
-    function toggleManualInput(selectId) {
-        const sel = document.getElementById(selectId);
-        const manualInput = document.getElementById(`manual_${selectId}`);
-        if (!sel || !manualInput) return;
-
-        if (sel.disabled) {
-            manualInput.style.display = 'none';
-            manualInput.value = '';
+        if (!rooms.length) {
+            listEl.innerHTML = '<div class="empty-state">Aktuell sind keine Live-Begegnungen aktiv.</div>';
             return;
         }
 
-        if (sel.value === MANUAL_PLAYER_OPTION) {
-            manualInput.style.display = 'block';
-        } else {
-            manualInput.style.display = 'none';
-            manualInput.value = '';
-        }
-    }
-
-    function getPlayerName(team, letter, isDouble = false) {
-        if (team === 'A' && isHeimNotPresent()) {
-            return HEIM_NICHT_ANGETRETEN_TEXT;
-        }
-        if (team === 'B' && isGastNotPresent()) {
-            return GAST_NICHT_ANGETRETEN_TEXT;
-        }
-
-        if (isDouble) {
-            if (team === 'A') {
-                const sub1 = getEffectivePlayerValue('spielerA_D1');
-                const let1 = document.getElementById('doppelLetterA1').value;
-                if (sub1 && letter === let1) return sub1;
-
-                const sub2 = getEffectivePlayerValue('spielerA_D2');
-                const let2 = document.getElementById('doppelLetterA2').value;
-                if (sub2 && letter === let2) return sub2;
-            } else if (team === 'B') {
-                const sub1 = getEffectivePlayerValue('spielerB_D1');
-                const let1 = document.getElementById('doppelLetterB1').value;
-                if (sub1 && letter === let1) return sub1;
-
-                const sub2 = getEffectivePlayerValue('spielerB_D2');
-                const let2 = document.getElementById('doppelLetterB2').value;
-                if (sub2 && letter === let2) return sub2;
-            }
-        }
-
-        const idMap = {
-            'A': 'spielerA_A', 'B': 'spielerA_B', 'C': 'spielerA_C',
-            'X': 'spielerB_A', 'Y': 'spielerB_B', 'Z': 'spielerB_C'
+        const firstUnfinishedIdx = (matches) => {
+            if (!Array.isArray(matches)) return -1;
+            return matches.findIndex(m => !m || !m.finished);
         };
-        const inputId = idMap[letter];
-        if (inputId) {
-            const val = getEffectivePlayerValue(inputId);
-            if (val !== '') {
-                return val;
-            }
-        }
 
-        const defaultNames = {
-            'A': 'Spieler A', 'B': 'Spieler B', 'C': 'Spieler C',
-            'X': 'Spieler X', 'Y': 'Spieler Y', 'Z': 'Spieler Z'
-        };
-        return defaultNames[letter] || `Spieler ${letter}`;
-    }
+        listEl.innerHTML = rooms.map(room => {
+            const isExpanded = expandedRoomIds.has(room.roomId);
+            const heim = escapeHtml(room.heimName || 'Heim');
+            const gast = escapeHtml(room.gastName || 'Gast');
+            const klasse = escapeHtml(room.spielklasse || '');
+            const punkte = escapeHtml(room.punkte || '0 : 0');
+            const saetze = escapeHtml(room.saetze || '0 : 0');
+            const datum = escapeHtml(room.datum || '');
+            const uhrzeit = escapeHtml(room.uhrzeit || '');
+            const activeIdx = firstUnfinishedIdx(room.matches);
 
-    function getPlayerQttr(team, letter, isDouble = false) {
-        if (team === 'A' && isHeimNotPresent()) return 0;
-        if (team === 'B' && isGastNotPresent()) return 0;
+            const matchesHtml = Array.isArray(room.matches) && room.matches.length
+                ? room.matches.map((m, idx) => {
+                    const statusClass = m.finished ? 'done' : (idx === activeIdx ? 'current' : '');
+                    const setsText = Array.isArray(m.sets) && m.sets.length ? m.sets.join(', ') : 'noch keine Sätze';
+                    return `
+                        <div class="match-mini-card ${statusClass}">
+                            <div class="match-mini-left">
+                                <span class="match-mini-nr">#${escapeHtml(m.nr || idx + 1)}</span>
+                                <span>${escapeHtml(m.playerA || '')} — ${escapeHtml(m.playerB || '')}</span>
+                            </div>
+                            <span class="match-mini-sets">Sätze: ${escapeHtml(setsText)}</span>
+                            <span class="match-mini-score">${escapeHtml(m.saetzeA ?? 0)} : ${escapeHtml(m.saetzeB ?? 0)} (${escapeHtml(m.punkteA ?? 0)} : ${escapeHtml(m.punkteB ?? 0)})</span>
+                        </div>
+                    `;
+                }).join('')
+                : '<div style="font-size: 0.85rem; color: var(--text-muted);">Noch keine Einzelbegegnungen übertragen.</div>';
 
-        let playerName = getPlayerName(team, letter, isDouble);
-        if (!playerName) return 0;
-
-        const rosterJson = localStorage.getItem('wesermarsch_pokal_roster');
-        if (!rosterJson) return 0;
-        try {
-            const roster = JSON.parse(rosterJson);
-            const found = roster.find(item => item.spieler.toLowerCase() === playerName.toLowerCase());
-            if (found) return found.qttr || 0;
-        } catch (e) {}
-        return 0;
-    }
-
-    function getCurrentStepValue() {
-        const spielklasse = document.getElementById('spielklasse').value.trim().toLowerCase();
-        if (spielklasse.includes('jugend 19')) return stepJugend19;
-        if (spielklasse.includes('jugend 15') || spielklasse.includes('jugend 13')) return stepJugend15;
-        return stepErwachsene;
-    }
-
-    function calculateQttrVorgabePoints(qttrA, qttrB) {
-        let step = getCurrentStepValue();
-        let diff = Math.abs(qttrA - qttrB);
-        if (diff < step) return 0;
-        let k = Math.floor(diff / step);
-        return Math.min(maxVorgabe, k + 1);
-    }
-
-    function formatSatzInput(val) {
-        if (!val) return '';
-        const str = val.trim();
-        if (!str) return '';
-
-        if (str.includes(':')) {
-            const match = str.match(/^(\d+)\s*:\s*(\d+)$/);
-            if (!match) return str;
-            const a = parseInt(match[1], 10);
-            const b = parseInt(match[2], 10);
-            return `${a}:${b}`;
-        }
-
-        if (!/^-?\d+$/.test(str)) {
-            return str;
-        }
-
-        const num = parseInt(str, 10);
-        if (num > 0) {
-            const loserPts = num;
-            const winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
-            return `${winnerPts}:${loserPts}`;
-        } else if (num < 0) {
-            const loserPts = Math.abs(num);
-            const winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
-            return `${loserPts}:${winnerPts}`;
-        }
-        return '0:0';
-    }
-
-    function getFilteredOptions(choices, selectedVal, excludedVal) {
-        return choices.map(c => {
-            if (c.val === excludedVal && c.val !== selectedVal) return '';
-            let sel = (c.val === selectedVal) ? ' selected' : '';
-            return `<option value="${c.val}"${sel}>${c.name}</option>`;
+            return `
+                <div class="live-item ${isExpanded ? 'expanded' : ''}" data-room-id="${escapeHtml(room.roomId)}">
+                    <button type="button" class="live-row-summary" onclick="toggleRoom('${escapeHtml(room.roomId)}')">
+                        <span class="live-matchup">
+                            ${heim} vs. ${gast}
+                            ${klasse ? `<span class="live-klasse">${klasse}</span>` : ''}
+                        </span>
+                        <span class="live-stat">Punkte: <strong>${punkte}</strong></span>
+                        <span class="live-stat">Sätze: <strong>${saetze}</strong></span>
+                        <span class="live-toggle-icon">${isExpanded ? '−' : '+'}</span>
+                    </button>
+                    <div class="live-details">
+                        <div class="live-meta">
+                            <span>Datum: <strong>${datum || '–'}</strong></span>
+                            <span>Uhrzeit: <strong>${uhrzeit || '–'}</strong></span>
+                            <span>Raum: <strong>${escapeHtml(room.roomId)}</strong></span>
+                        </div>
+                        ${matchesHtml}
+                    </div>
+                </div>
+            `;
         }).join('');
     }
 
-    function syncDoubleLetters(changedId) {
-        if (changedId === 'doppelLetterA1' || changedId === 'doppelLetterA2') {
-            const l1 = document.getElementById('doppelLetterA1');
-            const l2 = document.getElementById('doppelLetterA2');
-            if (l1.value === l2.value) {
-                const options = ['A', 'B', 'C'];
-                const next = options.find(o => o !== l1.value);
-                if (changedId === 'doppelLetterA1') l2.value = next;
-                else l1.value = next;
-            }
-        } else if (changedId === 'doppelLetterB1' || changedId === 'doppelLetterB2') {
-            const l1 = document.getElementById('doppelLetterB1');
-            const l2 = document.getElementById('doppelLetterB2');
-            if (l1.value === l2.value) {
-                const options = ['X', 'Y', 'Z'];
-                const next = options.find(o => o !== l1.value);
-                if (changedId === 'doppelLetterB1') l2.value = next;
-                else l1.value = next;
-            }
-        }
-    }
-
-    function renderMatchTable() {
-        const container = document.getElementById('matchCardContainer');
-        if (!container) return;
-        const savedInputs = {};
-        
-        matchesDef.forEach((_, idx) => {
-            for (let s = 1; s <= 5; s++) {
-                const el = document.getElementById(`m_${idx}_s${s}`);
-                if (el) savedInputs[`m_${idx}_s${s}`] = el.value;
-            }
-        });
-
-        const savedFreeA1 = document.getElementById('m_12_d_a1') ? document.getElementById('m_12_d_a1').value : null;
-        const savedFreeA2 = document.getElementById('m_12_d_a2') ? document.getElementById('m_12_d_a2').value : null;
-        const savedFreeB1 = document.getElementById('m_12_d_b1') ? document.getElementById('m_12_d_b1').value : null;
-        const savedFreeB2 = document.getElementById('m_12_d_b2') ? document.getElementById('m_12_d_b2').value : null;
-
-        container.innerHTML = '';
-
-        const heimNoShow = isHeimNotPresent();
-        const gastNoShow = isGastNotPresent();
-
-        const pASingle = {
-            A: getPlayerName('A', 'A', false),
-            B: getPlayerName('A', 'B', false),
-            C: getPlayerName('A', 'C', false)
-        };
-        const pBSingle = {
-            X: getPlayerName('B', 'X', false),
-            Y: getPlayerName('B', 'Y', false),
-            Z: getPlayerName('B', 'Z', false)
-        };
-
-        const pADouble = {
-            A: getPlayerName('A', 'A', true),
-            B: getPlayerName('A', 'B', true),
-            C: getPlayerName('A', 'C', true)
-        };
-        const pBDouble = {
-            X: getPlayerName('B', 'X', true),
-            Y: getPlayerName('B', 'Y', true),
-            Z: getPlayerName('B', 'Z', true)
-        };
-
-        const fTeamEl = document.getElementById('fixedVorgabeTeam');
-        const fValEl = document.getElementById('fixedVorgabeValue');
-        const fixedTeam = fTeamEl ? fTeamEl.value : 'Keine';
-        const fixedVal = fValEl ? (parseInt(fValEl.value, 10) || 1) : 1;
-
-        matchesDef.forEach((m, idx) => {
-            let nameA = '', nameB = '';
-            let qttrDisplayA = '', qttrDisplayB = '';
-            let recipientText = 'Keine';
-
-            if (heimNoShow) {
-                nameA = HEIM_NICHT_ANGETRETEN_TEXT;
-                if (m.type === 'einzel') nameB = pBSingle[m.keyB];
-                else if (m.type === 'doppel') nameB = `${pBDouble[m.keysB[0]]} / ${pBDouble[m.keysB[1]]}`;
-                else nameB = `${pBDouble.X} / ${pBDouble.Y}`;
-            } else if (gastNoShow) {
-                nameB = GAST_NICHT_ANGETRETEN_TEXT;
-                if (m.type === 'einzel') nameA = pASingle[m.keyA];
-                else if (m.type === 'doppel') nameA = `${pADouble[m.keysA[0]]} / ${pADouble[m.keysA[1]]}`;
-                else nameA = `${pADouble.A} / ${pADouble.B}`;
-            } else if (qttrVorgabeActive) {
-                if (m.type === 'einzel') {
-                    nameA = pASingle[m.keyA];
-                    nameB = pBSingle[m.keyB];
-                    let qA = getPlayerQttr('A', m.keyA, false);
-                    let qB = getPlayerQttr('B', m.keyB, false);
-                    if (qA > 0) qttrDisplayA = ` <span class="qttr-span">(${qA})</span>`;
-                    if (qB > 0) qttrDisplayB = ` <span class="qttr-span">(${qB})</span>`;
-                    let calcV = calculateQttrVorgabePoints(qA, qB);
-                    if (calcV > 0) {
-                        if (qA < qB) recipientText = `Heim (+${calcV})`;
-                        else if (qB < qA) recipientText = `Gast (+${calcV})`;
-                    }
-                } else if (m.type === 'doppel') {
-                    nameA = `${pADouble[m.keysA[0]]} / ${pADouble[m.keysA[1]]}`;
-                    nameB = `${pBDouble[m.keysB[0]]} / ${pBDouble[m.keysB[1]]}`;
-                    let qA1 = getPlayerQttr('A', m.keysA[0], true);
-                    let qA2 = getPlayerQttr('A', m.keysA[1], true);
-                    let qB1 = getPlayerQttr('B', m.keysB[0], true);
-                    let qB2 = getPlayerQttr('B', m.keysB[1], true);
-                    let qA = Math.round((qA1 + qA2) / 2);
-                    let qB = Math.round((qB1 + qB2) / 2);
-                    if (qA > 0) qttrDisplayA = ` <span class="qttr-span">(${qA})</span>`;
-                    if (qB > 0) qttrDisplayB = ` <span class="qttr-span">(${qB})</span>`;
-                    let calcV = calculateQttrVorgabePoints(qA, qB);
-                    if (calcV > 0) {
-                        if (qA < qB) recipientText = `Heim (+${calcV})`;
-                        else if (qB < qA) recipientText = `Gast (+${calcV})`;
-                    }
-                } else if (m.type === 'frei') {
-                    let heimChoices = [
-                        { val: pADouble.A, name: pADouble.A },
-                        { val: pADouble.B, name: pADouble.B },
-                        { val: pADouble.C, name: pADouble.C }
-                    ];
-                    let gastChoices = [
-                        { val: pBDouble.X, name: pBDouble.X },
-                        { val: pBDouble.Y, name: pBDouble.Y },
-                        { val: pBDouble.Z, name: pBDouble.Z }
-                    ];
-
-                    let curA1 = savedFreeA1 || pADouble.A;
-                    let curA2 = savedFreeA2 || pADouble.B;
-                    let curB1 = savedFreeB1 || pBDouble.X;
-                    let curB2 = savedFreeB2 || pBDouble.Y;
-
-                    nameA = `<select id="m_12_d_a1" class="table-select">${getFilteredOptions(heimChoices, curA1, curA2)}</select> / <select id="m_12_d_a2" class="table-select">${getFilteredOptions(heimChoices, curA2, curA1)}</select>`;
-                    nameB = `<select id="m_12_d_b1" class="table-select">${getFilteredOptions(gastChoices, curB1, curB2)}</select> / <select id="m_12_d_b2" class="table-select">${getFilteredOptions(gastChoices, curB2, curB1)}</select>`;
-
-                    let qA1 = getPlayerQttr('A', 'A', true);
-                    let qA2 = getPlayerQttr('A', 'B', true);
-                    let qB1 = getPlayerQttr('B', 'X', true);
-                    let qB2 = getPlayerQttr('B', 'Y', true);
-                    let qA = Math.round((qA1 + qA2) / 2);
-                    let qB = Math.round((qB1 + qB2) / 2);
-                    if (qA > 0) qttrDisplayA = ` <span class="qttr-span">(${qA})</span>`;
-                    if (qB > 0) qttrDisplayB = ` <span class="qttr-span">(${qB})</span>`;
-                    let calcV = calculateQttrVorgabePoints(qA, qB);
-                    if (calcV > 0) {
-                        if (qA < qB) recipientText = `Heim (+${calcV})`;
-                        else if (qB < qA) recipientText = `Gast (+${calcV})`;
-                    }
-                }
-            } else {
-                if (fixedTeam === 'Heim') recipientText = `Heim (+${fixedVal})`;
-                else if (fixedTeam === 'Gast') recipientText = `Gast (+${fixedVal})`;
-
-                if (m.type === 'einzel') {
-                    nameA = pASingle[m.keyA];
-                    nameB = pBSingle[m.keyB];
-                } else if (m.type === 'doppel') {
-                    nameA = `${pADouble[m.keysA[0]]} / ${pADouble[m.keysA[1]]}`;
-                    nameB = `${pBDouble[m.keysB[0]]} / ${pBDouble[m.keysB[1]]}`;
-                } else if (m.type === 'frei') {
-                    let heimChoices = [
-                        { val: pADouble.A, name: pADouble.A },
-                        { val: pADouble.B, name: pADouble.B },
-                        { val: pADouble.C, name: pADouble.C }
-                    ];
-                    let gastChoices = [
-                        { val: pBDouble.X, name: pBDouble.X },
-                        { val: pBDouble.Y, name: pBDouble.Y },
-                        { val: pBDouble.Z, name: pBDouble.Z }
-                    ];
-
-                    let curA1 = savedFreeA1 || pADouble.A;
-                    let curA2 = savedFreeA2 || pADouble.B;
-                    let curB1 = savedFreeB1 || pBDouble.X;
-                    let curB2 = savedFreeB2 || pBDouble.Y;
-
-                    nameA = `<select id="m_12_d_a1" class="table-select">${getFilteredOptions(heimChoices, curA1, curA2)}</select> / <select id="m_12_d_a2" class="table-select">${getFilteredOptions(heimChoices, curA2, curA1)}</select>`;
-                    nameB = `<select id="m_12_d_b1" class="table-select">${getFilteredOptions(gastChoices, curB1, curB2)}</select> / <select id="m_12_d_b2" class="table-select">${getFilteredOptions(gastChoices, curB2, curB1)}</select>`;
-                }
-            }
-
-            const hideSetsForWalkover = heimNoShow || gastNoShow;
-            const satzeRowHtml = hideSetsForWalkover ? '' : `
-                <div class="match-satze-row">
-                    ${[1,2,3,4,5].map(s => `
-                        <div class="satz-input-group">
-                            <label>${s}.Satz</label>
-                            <input type="text" class="satz-input-single" id="m_${idx}_s${s}" placeholder="0:0">
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-
-            let card = `
-                <div class="match-card" id="match-card-${idx}">
-                    <div class="match-top-row">
-                        <div class="match-num">#${idx + 1}</div>
-                        <div class="match-players-info">
-                            <div class="player-line"><span class="player-name-a">${nameA}${qttrDisplayA}</span></div>
-                            <span class="player-line-separator">—</span>
-                            <div class="player-line"><span class="player-name-b">${nameB}${qttrDisplayB}</span></div>
-                        </div>
-                        <div class="match-vorgabe-badge">${recipientText}</div>
-                        <div class="match-result-box">
-                            <span class="saetze-val" id="m_${idx}_saetze">0 : 0</span>
-                            <span class="punkte-val" id="m_${idx}_punkte">0 : 0</span>
-                        </div>
-                    </div>
-                    ${satzeRowHtml}
-                </div>
-            `;
-            container.innerHTML += card;
-        });
-
-        ['m_12_d_a1', 'm_12_d_a2', 'm_12_d_b1', 'm_12_d_b2'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('change', () => {
-                    checkAdminLockOnInput();
-                    renderMatchTable();
-                    saveDraftToLocalStorage();
-                });
-            }
-        });
-
-        container.querySelectorAll('.satz-input-single').forEach(input => {
-            input.addEventListener('input', () => {
-                checkAdminLockOnInput();
-                calculateMatches();
-                saveDraftToLocalStorage();
-            });
-            input.addEventListener('blur', function() {
-                let formatted = formatSatzInput(this.value);
-                if (formatted !== this.value) {
-                    this.value = formatted;
-                    calculateMatches();
-                    saveDraftToLocalStorage();
-                }
-            });
-        });
-
-        Object.keys(savedInputs).forEach(id => {
-            const el = document.getElementById(id);
-            if (el && savedInputs[id] !== undefined) el.value = savedInputs[id];
-        });
-
-        calculateMatches();
-    }
-
-    function isSetWon(pA, pB) {
-        if (!Number.isInteger(pA) || !Number.isInteger(pB) || pA < 0 || pB < 0) return null;
-        if (pA >= 11 && (pA - pB) >= 2) return 'A';
-        if (pB >= 11 && (pB - pA) >= 2) return 'B';
-        return null;
-    }
-
-    function parseSatzScore(str) {
-        if (!str) return null;
-        const trimmed = str.trim();
-        if (!trimmed) return null;
-
-        if (trimmed.includes(':')) {
-            const match = trimmed.match(/^(\d+)\s*:\s*(\d+)$/);
-            if (!match) return null;
-            const valA = parseInt(match[1], 10);
-            const valB = parseInt(match[2], 10);
-            if (!Number.isInteger(valA) || !Number.isInteger(valB)) return null;
-            return { valA, valB };
-        }
-
-        if (!/^-?\d+$/.test(trimmed)) {
-            return null;
-        }
-
-        const formatted = formatSatzInput(trimmed);
-        const parts = formatted.split(':');
-        if (parts.length !== 2) return null;
-        const valA = parseInt(parts[0], 10);
-        const valB = parseInt(parts[1], 10);
-        if (!Number.isInteger(valA) || !Number.isInteger(valB)) return null;
-        return { valA, valB };
-    }
-
-    function calculateMatches() {
-        const heimNoShow = isHeimNotPresent();
-        const gastNoShow = isGastNotPresent();
-
-        let totalPunkteA = 0, totalPunkteB = 0;
-        let totalSaetzeA = 0, totalSaetzeB = 0;
-
-        if (heimNoShow) {
-            matchesDef.forEach((_, idx) => {
-                const card = document.getElementById(`match-card-${idx}`);
-                document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
-                if (idx < 7) {
-                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 1';
-                    if (card) {
-                        card.classList.remove('match-error');
-                        card.classList.add('match-completed');
-                    }
-                    totalPunkteB += 1;
-                } else {
-                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
-                    if (card) {
-                        card.classList.remove('match-completed', 'match-error');
-                    }
-                }
-            });
-        } else if (gastNoShow) {
-            matchesDef.forEach((_, idx) => {
-                const card = document.getElementById(`match-card-${idx}`);
-                document.getElementById(`m_${idx}_saetze`).innerText = '0 : 0';
-                if (idx < 7) {
-                    document.getElementById(`m_${idx}_punkte`).innerText = '1 : 0';
-                    if (card) {
-                        card.classList.remove('match-error');
-                        card.classList.add('match-completed');
-                    }
-                    totalPunkteA += 1;
-                } else {
-                    document.getElementById(`m_${idx}_punkte`).innerText = '0 : 0';
-                    if (card) {
-                        card.classList.remove('match-completed', 'match-error');
-                    }
-                }
-            });
+    function toggleRoom(roomId) {
+        if (expandedRoomIds.has(roomId)) {
+            expandedRoomIds.delete(roomId);
         } else {
-            let previousMatchesComplete = true; 
-            let overallWinnerReached = false;
-
-            matchesDef.forEach((_, idx) => {
-                let saetzeA = 0, saetzeB = 0;
-                let hasAnyInputs = false;
-                let hasInvalidSet = false;
-                let hasChronologicalGap = false;
-                let hasExtraSetAfterMatchWon = false;
-                let matchWonInLoop = false;
-
-                const rawValues = [];
-                for (let s = 1; s <= 5; s++) {
-                    const input = document.getElementById(`m_${idx}_s${s}`);
-                    const rawVal = input ? input.value.trim() : '';
-                    rawValues.push(rawVal);
-                    if (rawVal !== '') {
-                        hasAnyInputs = true;
-                    }
-                }
-
-                let foundFilledFromRight = false;
-                for (let s = 5; s >= 1; s--) {
-                    const val = rawValues[s - 1];
-                    if (val !== '') {
-                        foundFilledFromRight = true;
-                    } else if (foundFilledFromRight) {
-                        hasChronologicalGap = true;
-                    }
-                }
-
-                for (let s = 1; s <= 5; s++) {
-                    const rawVal = rawValues[s - 1];
-                    if (rawVal === '') continue;
-
-                    if (matchWonInLoop) {
-                        hasExtraSetAfterMatchWon = true;
-                        hasInvalidSet = true;
-                        continue;
-                    }
-
-                    const parsed = parseSatzScore(rawVal);
-                    if (!parsed) {
-                        hasInvalidSet = true;
-                        continue;
-                    }
-
-                    const winner = isSetWon(parsed.valA, parsed.valB);
-                    if (winner === 'A') {
-                        saetzeA++;
-                    } else if (winner === 'B') {
-                        saetzeB++;
-                    } else {
-                        hasInvalidSet = true;
-                    }
-
-                    if (saetzeA === 3 || saetzeB === 3) {
-                        matchWonInLoop = true;
-                    }
-                }
-
-                const hasThreeWonSets = (saetzeA === 3 || saetzeB === 3);
-                const matchValidAndComplete = hasThreeWonSets && !hasInvalidSet && !hasChronologicalGap && !hasExtraSetAfterMatchWon;
-
-                document.getElementById(`m_${idx}_saetze`).innerText = `${saetzeA} : ${saetzeB}`;
-                let pktA = 0;
-                let pktB = 0;
-
-                const card = document.getElementById(`match-card-${idx}`);
-                if (card) {
-                    card.classList.remove('match-completed', 'match-error');
-                    if (overallWinnerReached) {
-                        if (hasAnyInputs) card.classList.add('match-error');
-                    } else if (matchValidAndComplete) {
-                        if (previousMatchesComplete) {
-                            pktA = saetzeA === 3 ? 1 : 0;
-                            pktB = saetzeB === 3 ? 1 : 0;
-                            card.classList.add('match-completed');
-                            totalSaetzeA += saetzeA;
-                            totalSaetzeB += saetzeB;
-                            totalPunkteA += pktA;
-                            totalPunkteB += pktB;
-                            if (totalPunkteA >= 7 || totalPunkteB >= 7) overallWinnerReached = true;
-                        } else {
-                            card.classList.add('match-error');
-                        }
-                    } else {
-                        if (hasAnyInputs) card.classList.add('match-error');
-                        previousMatchesComplete = false;
-                    }
-                }
-
-                document.getElementById(`m_${idx}_punkte`).innerText = `${pktA} : ${pktB}`;
-            });
+            expandedRoomIds.add(roomId);
         }
-
-        document.getElementById('totalSaetzeCell').innerText = `${totalSaetzeA} : ${totalSaetzeB}`;
-        document.getElementById('totalPunkteCell').innerText = `${totalPunkteA} : ${totalPunkteB}`;
-        document.getElementById('endSaetze').value = `${totalSaetzeA} : ${totalSaetzeB}`;
-        document.getElementById('endPunkte').value = `${totalPunkteA} : ${totalPunkteB}`;
-
-        const heim = getSelectedTeamDisplayName('heimName') || 'Heimmannschaft';
-        const gast = getSelectedTeamDisplayName('gastName') || 'Gastmannschaft';
-        const siegerField = document.getElementById('sieger');
-
-        if (siegerField) {
-            if (totalPunkteA >= 7) siegerField.value = heim;
-            else if (totalPunkteB >= 7) siegerField.value = gast;
-            else siegerField.value = "Offen";
-        }
+        renderLiveRooms(latestRooms);
     }
 
-    function resizeCanvas(canvas) {
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = canvas.width; tempCanvas.height = canvas.height;
-        tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
-
-        canvas.width = rect.width; canvas.height = rect.height;
-        canvas.getContext('2d').drawImage(tempCanvas, 0, 0, tempCanvas.width, tempCanvas.height, 0, 0, canvas.width, canvas.height);
-    }
-
-    function initCanvas(id, flagName) {
-        const canvas = document.getElementById(id);
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        let drawing = false;
-        resizeCanvas(canvas);
-
-        function getPos(e) {
-            const rect = canvas.getBoundingClientRect();
-            let clientX = e.clientX, clientY = e.clientY;
-            if (e.touches && e.touches.length > 0) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
-            return { x: clientX - rect.left, y: clientY - rect.top };
-        }
-
-        function startDraw(e) {
-            e.preventDefault();
-            drawing = true;
-            if (flagName === 'A') sigSignedA = true; else sigSignedB = true;
-            ctx.beginPath();
-            let p = getPos(e);
-            ctx.moveTo(p.x, p.y);
-        }
-        function draw(e) {
-            if (!drawing) return;
-            e.preventDefault();
-            let p = getPos(e);
-            ctx.lineTo(p.x, p.y);
-            ctx.strokeStyle = "#000";
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-        }
-        function stopDraw(e) {
-            if (drawing) {
-                if (e) e.preventDefault();
-                drawing = false;
-                saveDraftToLocalStorage();
+    function initLiveListener() {
+        const listEl = document.getElementById('liveGamesList');
+        if (!isFirebaseConfigured() || typeof firebase === 'undefined') {
+            if (listEl) {
+                listEl.innerHTML = '<div class="empty-state">Firebase ist noch nicht konfiguriert. Bitte trage die Zugangsdaten in <code>FIREBASE_CONFIG</code> ein, um Live-Räume anzuzeigen.</div>';
             }
-        }
-
-        canvas.addEventListener('pointerdown', startDraw, false);
-        canvas.addEventListener('pointermove', draw, false);
-        canvas.addEventListener('pointerup', stopDraw, false);
-    }
-
-    function clearCanvas(id) {
-        const canvas = document.getElementById(id);
-        if (!canvas) return;
-        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-        if (id === 'sigCanvasA') sigSignedA = false; else sigSignedB = false;
-        saveDraftToLocalStorage();
-    }
-
-    function buildPdfOptions() {
-        return {
-            margin: 20,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff' },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-        };
-    }
-
-    function restoreViewAfterPdf() {
-        const element = document.getElementById('pdfContent');
-        element.classList.remove('pdf-export-mode');
-        element.style.position = '';
-        element.style.left = '';
-        element.style.top = '';
-        element.style.zIndex = '';
-        element.style.background = '';
-
-        document.querySelectorAll('.tab-content').forEach(el => {
-            el.style.display = '';
-        });
-        document.querySelectorAll('.hide-on-pdf').forEach(el => {
-            el.style.display = '';
-        });
-        ['spielerA_D1', 'spielerA_D2', 'spielerB_D1', 'spielerB_D2'].forEach(id => {
-            const field = document.getElementById(id);
-            if (field) field.closest('.form-group').style.display = '';
-        });
-        applyQttrUIVisibility();
-        switchTab('tab3');
-    }
-
-    function prepareElementForPdf() {
-        document.querySelectorAll('.tab-content').forEach(el => {
-            el.style.display = 'block';
-        });
-        document.querySelectorAll('.hide-on-pdf').forEach(el => {
-            el.style.display = 'none';
-        });
-        
-        if (qttrVorgabeActive || document.getElementById('fixedVorgabeTeam').value === 'Keine') {
-            document.getElementById('manualVorgabeCard').style.display = 'none';
-        }
-
-        ['spielerA_D1', 'spielerA_D2', 'spielerB_D1', 'spielerB_D2'].forEach(id => {
-            const field = document.getElementById(id);
-            if (field && !getEffectivePlayerValue(id)) {
-                field.closest('.form-group').style.display = 'none';
-            }
-        });
-
-        const element = document.getElementById('pdfContent');
-        element.classList.add('pdf-export-mode');
-        element.style.position = 'fixed';
-        element.style.left = '0';
-        element.style.top = '0';
-        element.style.zIndex = '9999';
-        element.style.background = '#ffffff';
-
-        void element.offsetHeight;
-        return element;
-    }
-
-    async function generatePdfBlob() {
-        const element = prepareElementForPdf();
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        try {
-            const opts = {
-                ...buildPdfOptions(),
-                html2canvas: {
-                    ...buildPdfOptions().html2canvas,
-                    width: element.scrollWidth,
-                    height: element.scrollHeight
-                }
-            };
-            const worker = html2pdf().set(opts).from(element).toPdf();
-            const pdfDoc = await worker.get('pdf');
-            return pdfDoc.output('blob');
-        } finally {
-            restoreViewAfterPdf();
-        }
-    }
-
-    function blobToDataUrl(blob) {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result || '');
-            reader.onerror = () => reject(new Error('Fehler beim Lesen des PDF-Blobs'));
-            reader.readAsDataURL(blob);
-        });
-    }
-
-    async function validateAndFinish() {
-        const alertBox = document.getElementById('validationAlert');
-        alertBox.style.display = 'none';
-        alertBox.innerHTML = '';
-        saveDraftToLocalStorage();
-
-        const endPunkteVal = document.getElementById('endPunkte').value.split(':').map(x => parseInt(x.trim(), 10));
-        let errors = [];
-        if ((isNaN(endPunkteVal[0]) || endPunkteVal[0] < 7) && (isNaN(endPunkteVal[1]) || endPunkteVal[1] < 7)) {
-            errors.push("Eine Mannschaft muss mindestens 7 Punkte erreicht haben.");
-        }
-        if (!document.getElementById('spielende').value.trim()) errors.push("Bitte Uhrzeit bei 'Spielende' eintragen.");
-        if (!sigSignedA) errors.push("Unterschrift Heimmannschaft fehlt.");
-        if (!sigSignedB) errors.push("Unterschrift Gastmannschaft fehlt.");
-
-        if (errors.length > 0) {
-            alertBox.innerHTML = "<strong>Abschluss nicht möglich:</strong><br>• " + errors.join("<br>• ");
-            alertBox.style.display = 'block';
             return;
         }
 
-        const fingerprint = getGameFingerprint();
-        if (uploadedFingerprint && uploadedFingerprint === fingerprint) {
-            alert("Dieser Spielbericht wurde bereits online im Archiv gespeichert.");
-            return;
+        if (!firebase.apps.length) {
+            firebase.initializeApp(FIREBASE_CONFIG);
         }
+        dbRef = firebase.database().ref('liveGames');
 
-        let pdfDataUri = '';
-        try {
-            const pdfBlob = await generatePdfBlob();
-            if (pdfBlob && pdfBlob.size > 0) {
-                pdfDataUri = await blobToDataUrl(pdfBlob);
-            }
-        } catch (err) {
-            console.error("Fehler beim Erzeugen der PDF-Daten für das Archiv:", err);
-        }
-
-        await saveFinishedGameToArchive(pdfDataUri, fingerprint);
-    }
-
-    function openPdfReportView() {
-        saveDraftToLocalStorage();
-        generatePdfBlob().then((pdfBlob) => {
-            const pdfViewBlob = new Blob([pdfBlob], { type: 'application/pdf' });
-            const pdfUrl = URL.createObjectURL(pdfViewBlob);
-            window.open(pdfUrl, '_blank', 'noopener');
-        }).catch(err => {
-            console.error(err);
-            alert("Fehler beim Öffnen des PDF Reports.");
-        });
-    }
-
-    function loadExcelFromGitHub() {
-        fetch('spielerliste.xlsx').then(res => res.arrayBuffer()).then(ab => {
-            const wb = XLSX.read(new Uint8Array(ab), { type: 'array' });
-            const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-            const roster = [];
-            for (let i = (String(json[0][0]).toLowerCase().includes('verein') ? 1 : 0); i < json.length; i++) {
-                const r = json[i];
-                if (r && r.length >= 4) {
-                    roster.push({ 
-                        verein: String(r[0]).trim(), 
-                        spielklasse: String(r[1]).trim(), 
-                        spieler: `${String(r[2]).trim()}, ${String(r[3]).trim()}`, 
-                        qttr: parseFloat(r[4]) || 0 
-                    });
-                }
-            }
-            localStorage.setItem('wesermarsch_pokal_roster', JSON.stringify(roster));
-            updateAllDropdowns();
-            renderMatchTable();
-            restoreDraftFromLocalStorage();
-        }).catch(() => {});
-    }
-
-    function getFullRoster() {
-        try {
-            return JSON.parse(localStorage.getItem('wesermarsch_pokal_roster') || '[]');
-        } catch(e) { return []; }
-    }
-
-    function normalizeClassTag(skStr) {
-        const s = (skStr || '').trim().toLowerCase();
-        if (s.includes('mädchen 19')) return 'Mädchen 19';
-        if (s.includes('mädchen 15')) return 'Mädchen 15';
-        if (s.includes('mädchen 13')) return 'Mädchen 13';
-        if (s.includes('jugend 19')) return 'Jugend 19';
-        if (s.includes('jugend 15')) return 'Jugend 15';
-        if (s.includes('jugend 13')) return 'Jugend 13';
-        if (s === 'damen') return 'Damen';
-        if (s === 'erwachsene') return 'Erwachsene';
-        return skStr.trim();
-    }
-
-    function updateClubDropdowns() {
-        const heimSelect = document.getElementById('heimName');
-        const gastSelect = document.getElementById('gastName');
-        if (!heimSelect || !gastSelect) return;
-
-        const hVal = heimSelect.value;
-        const gVal = gastSelect.value;
-
-        heimSelect.innerHTML = '<option value="">Bitte Verein wählen</option>';
-        gastSelect.innerHTML = '<option value="">Bitte Verein wählen</option>';
-
-        const selectedMainClass = document.getElementById('spielklasse').value.trim().toLowerCase();
-        const fullRoster = getFullRoster();
-
-        const teamMap = new Map();
-
-        fullRoster.forEach(row => {
-            const tag = normalizeClassTag(row.spielklasse);
-            const tagLower = tag.toLowerCase();
-            let include = false;
-
-            if (selectedMainClass === 'erwachsene') {
-                include = (tagLower === 'erwachsene' || tagLower === 'damen');
-            } else if (selectedMainClass === 'jugend 19') {
-                include = (tagLower === 'jugend 19' || tagLower === 'mädchen 19' || tagLower === 'jugend 15' || tagLower === 'mädchen 15');
-            } else if (selectedMainClass === 'jugend 15') {
-                include = (tagLower === 'jugend 15' || tagLower === 'mädchen 15' || tagLower === 'jugend 13' || tagLower === 'mädchen 13');
-            }
-
-            if (include) {
-                const uniqueKey = `${row.verein}||${tag}`;
-                if (!teamMap.has(uniqueKey)) {
-                    let displayName = row.verein;
-
-                    if (selectedMainClass === 'erwachsene') {
-                        if (/\s+DS$/i.test(displayName)) {
-                            displayName = displayName.replace(/\s+DS$/i, '').trim() + ' (Damen)';
-                        } else if (tagLower === 'damen' && !displayName.toLowerCase().includes('damen')) {
-                            displayName += ' (Damen)';
-                        }
-                    } else if (selectedMainClass === 'jugend 19') {
-                        if (tagLower === 'jugend 15') {
-                            displayName += ' (Jugend 15)';
-                        } else if (tagLower === 'mädchen 15') {
-                            displayName += ' (Mädchen 15)';
-                        }
-                    } else if (selectedMainClass === 'jugend 15') {
-                        if (tagLower === 'mädchen 15') {
-                            displayName += ' (Mädchen 15)';
-                        } else if (tagLower === 'jugend 13') {
-                            displayName += ' (Jugend 13)';
-                        } else if (tagLower === 'mädchen 13') {
-                            displayName += ' (Mädchen 13)';
-                        }
-                    }
-
-                    teamMap.set(uniqueKey, {
-                        key: uniqueKey,
-                        verein: row.verein,
-                        tag: tag,
-                        displayName: displayName
-                    });
-                }
+        dbRef.on('value', (snapshot) => {
+            const rooms = pruneExpiredRooms(snapshot.val());
+            renderLiveRooms(rooms);
+        }, (err) => {
+            console.error('Fehler beim Laden der Live-Räume:', err);
+            if (listEl) {
+                listEl.innerHTML = '<div class="empty-state">Live-Räume konnten nicht geladen werden. Bitte Internetverbindung prüfen.</div>';
             }
         });
 
-        const sortedTeams = [...teamMap.values()].sort((a, b) => a.displayName.localeCompare(b.displayName, 'de'));
-
-        sortedTeams.forEach(t => {
-            if (t.key !== gVal) heimSelect.add(new Option(t.displayName, t.key));
-            if (t.key !== hVal) gastSelect.add(new Option(t.displayName, t.key));
-        });
-
-        if ([...heimSelect.options].some(o => o.value === hVal)) heimSelect.value = hVal;
-        if ([...gastSelect.options].some(o => o.value === gVal)) gastSelect.value = gVal;
+        setInterval(() => {
+            if (dbRef) {
+                dbRef.once('value').then(snap => {
+                    renderLiveRooms(pruneExpiredRooms(snap.val()));
+                }).catch(() => {});
+            }
+        }, 60 * 1000);
     }
-
-    function getPlayersForTeam(teamSelectId) {
-        const rawVal = document.getElementById(teamSelectId).value;
-        if (!rawVal) return [];
-
-        const [selectedVerein, selectedTag] = rawVal.split('||');
-        const selectedTagLower = (selectedTag || '').toLowerCase();
-        const fullRoster = getFullRoster();
-
-        function getBaseClub(clubStr) {
-            if (!clubStr) return '';
-            return clubStr.replace(/\s+(I|II|III|IV|V|VI|VII|VIII|IX|X|\d+)$/i, '').trim().toLowerCase();
-        }
-
-        const baseSelectedClub = getBaseClub(selectedVerein);
-        const isTeamDamen = /\s+DS$/i.test(selectedVerein) || selectedTagLower === 'damen';
-
-        let startIndex = -1;
-        for (let i = 0; i < fullRoster.length; i++) {
-            const rowTag = normalizeClassTag(fullRoster[i].spielklasse).toLowerCase();
-            if (fullRoster[i].verein === selectedVerein && rowTag === selectedTagLower) {
-                startIndex = i;
-                break;
-            }
-        }
-
-        if (startIndex === -1) return [];
-
-        let players = [];
-
-        for (let i = startIndex; i < fullRoster.length; i++) {
-            const row = fullRoster[i];
-            const rowBaseClub = getBaseClub(row.verein);
-            const rowTagLower = normalizeClassTag(row.spielklasse).toLowerCase();
-
-            if (rowBaseClub !== baseSelectedClub) {
-                break;
-            }
-
-            let isEligible = false;
-
-            if (isTeamDamen) {
-                isEligible = (rowTagLower === 'damen');
-            } else if (selectedTagLower === 'erwachsene') {
-                isEligible = (rowTagLower === 'erwachsene');
-            } else if (selectedTagLower.startsWith('mädchen')) {
-                isEligible = (rowTagLower === selectedTagLower);
-            } else if (selectedTagLower === 'jugend 19') {
-                isEligible = (rowTagLower === 'jugend 19');
-            } else if (selectedTagLower === 'jugend 15') {
-                isEligible = (rowTagLower === 'jugend 15');
-            } else if (selectedTagLower === 'jugend 13') {
-                isEligible = (rowTagLower === 'jugend 13');
-            }
-
-            if (isEligible && !players.includes(row.spieler)) {
-                players.push(row.spieler);
-            }
-        }
-
-        return players;
-    }
-
-    function updatePlayerDropdowns() {
-        const heimNoShow = isHeimNotPresent();
-        const gastNoShow = isGastNotPresent();
-
-        const heimPlayers = heimNoShow ? [] : getPlayersForTeam('heimName');
-        const gastPlayers = gastNoShow ? [] : getPlayersForTeam('gastName');
-
-        const heimIds = ['spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2'];
-        const selectedHeim = heimIds
-            .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
-
-        heimIds.forEach(id => {
-            const sel = document.getElementById(id);
-            if (!sel) return;
-            const cur = sel.value;
-
-            if (heimNoShow) {
-                sel.innerHTML = `<option value="">${HEIM_NICHT_ANGETRETEN_TEXT}</option>`;
-                sel.value = '';
-                sel.disabled = true;
-                toggleManualInput(id);
-            } else {
-                sel.disabled = false;
-                sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
-                heimPlayers.forEach(p => {
-                    if (!selectedHeim.includes(p) || p === cur) {
-                        sel.add(new Option(p, p));
-                    }
-                });
-                sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
-                sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
-                toggleManualInput(id);
-            }
-        });
-
-        ['doppelLetterA1', 'doppelLetterA2'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.disabled = heimNoShow;
-        });
-
-        const gastIds = ['spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'];
-        const selectedGast = gastIds
-            .map(id => document.getElementById(id)?.value || '')
-            .filter(v => v !== '' && v !== MANUAL_PLAYER_OPTION);
-
-        gastIds.forEach(id => {
-            const sel = document.getElementById(id);
-            if (!sel) return;
-            const cur = sel.value;
-
-            if (gastNoShow) {
-                sel.innerHTML = `<option value="">${GAST_NICHT_ANGETRETEN_TEXT}</option>`;
-                sel.value = '';
-                sel.disabled = true;
-                toggleManualInput(id);
-            } else {
-                sel.disabled = false;
-                sel.innerHTML = `<option value="">${id.includes('_D') ? 'Keiner (optional)' : 'Bitte wählen'}</option>`;
-                gastPlayers.forEach(p => {
-                    if (!selectedGast.includes(p) || p === cur) {
-                        sel.add(new Option(p, p));
-                    }
-                });
-                sel.add(new Option('+ Spieler manuell eingeben...', MANUAL_PLAYER_OPTION));
-                sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
-                toggleManualInput(id);
-            }
-        });
-
-        ['doppelLetterB1', 'doppelLetterB2'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.disabled = gastNoShow;
-        });
-    }
-
-    function updateAllDropdowns() { updateClubDropdowns(); updatePlayerDropdowns(); }
 
     document.addEventListener('DOMContentLoaded', () => {
-        loadSettings();
-        applyQttrUIVisibility();
-        updatePdfFooterHint();
-
         const burgerBtn = document.getElementById('burgerBtn');
         const drawerMenu = document.getElementById('drawerMenu');
         if (burgerBtn && drawerMenu) {
@@ -2747,122 +540,7 @@
             });
         }
 
-        document.querySelectorAll('.modal-overlay').forEach(modal => {
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) modal.classList.remove('active');
-            });
-        });
-
-        const btnHeimNoShow = document.getElementById('btnHeimNoShow');
-        const btnGastNoShow = document.getElementById('btnGastNoShow');
-        if (btnHeimNoShow) btnHeimNoShow.addEventListener('click', toggleHeimNoShow);
-        if (btnGastNoShow) btnGastNoShow.addEventListener('click', toggleGastNoShow);
-
-        updateAllDropdowns();
-        updateNoShowButtonsUI();
-        renderMatchTable();
-        restoreDraftFromLocalStorage();
-        loadExcelFromGitHub();
-
-        ['datum', 'uhrzeit', 'spielende'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('input', saveDraftToLocalStorage);
-                el.addEventListener('change', saveDraftToLocalStorage);
-            }
-        });
-
-        document.getElementById('fixedVorgabeTeam').addEventListener('change', () => {
-            checkAdminLockOnInput();
-            renderMatchTable();
-            saveDraftToLocalStorage();
-        });
-        document.getElementById('fixedVorgabeValue').addEventListener('input', () => {
-            checkAdminLockOnInput();
-            renderMatchTable();
-            saveDraftToLocalStorage();
-        });
-
-        document.getElementById('spielklasse').addEventListener('change', () => {
-            updateAllDropdowns();
-            renderMatchTable();
-            saveDraftToLocalStorage();
-        });
-        
-        document.getElementById('heimName').addEventListener('change', () => {
-            updateClubDropdowns();
-            updatePlayerDropdowns();
-            renderMatchTable();
-            saveDraftToLocalStorage();
-        });
-        document.getElementById('gastName').addEventListener('change', () => {
-            updateClubDropdowns();
-            updatePlayerDropdowns();
-            renderMatchTable();
-            saveDraftToLocalStorage();
-        });
-
-        [
-            'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2', 'doppelLetterA1', 'doppelLetterA2',
-            'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2', 'doppelLetterB1', 'doppelLetterB2'
-        ].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('change', (e) => {
-                    syncDoubleLetters(e.target.id);
-                    toggleManualInput(e.target.id);
-                    updatePlayerDropdowns();
-                    renderMatchTable();
-                    saveDraftToLocalStorage();
-                });
-            }
-        });
-
-        document.querySelectorAll('.manual-player-input').forEach(input => {
-            input.addEventListener('input', () => {
-                renderMatchTable();
-                saveDraftToLocalStorage();
-            });
-        });
-
-        document.getElementById('btn-tab1').addEventListener('click', () => switchTab('tab1'));
-        document.getElementById('btn-tab2').addEventListener('click', () => switchTab('tab2'));
-        document.getElementById('btn-tab3').addEventListener('click', () => switchTab('tab3'));
-        document.getElementById('go-tab2').addEventListener('click', () => switchTab('tab2'));
-        document.getElementById('back-tab1').addEventListener('click', () => switchTab('tab1'));
-        document.getElementById('go-tab3').addEventListener('click', () => switchTab('tab3'));
-        document.getElementById('back-tab2').addEventListener('click', () => switchTab('tab2'));
-
-        document.getElementById('btnAdminLogin').addEventListener('click', openAdminModal);
-        document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
-        document.getElementById('btnResetGame').addEventListener('click', () => {
-            if (confirm('Spiel zurücksetzen? Alle gespeicherten Eingaben werden gelöscht.')) {
-                uploadedFingerprint = '';
-                heimNotPresent = false;
-                gastNotPresent = false;
-                localStorage.removeItem(DRAFT_STORAGE_KEY);
-                document.getElementById('pokalForm').reset();
-                document.querySelectorAll('.manual-player-input').forEach(input => {
-                    input.value = '';
-                    input.style.display = 'none';
-                });
-                clearCanvas('sigCanvasA');
-                clearCanvas('sigCanvasB');
-                applyQttrUIVisibility();
-                updateAllDropdowns();
-                updateNoShowButtonsUI();
-                renderMatchTable();
-                switchTab('tab1');
-                if (drawerMenu) drawerMenu.classList.remove('active');
-            }
-        });
-
-        initCanvas('sigCanvasA', 'A');
-        initCanvas('sigCanvasB', 'B');
-        document.getElementById('clearCanvasA').addEventListener('click', () => clearCanvas('sigCanvasA'));
-        document.getElementById('clearCanvasB').addEventListener('click', () => clearCanvas('sigCanvasB'));
-        document.getElementById('btnAbschliessen').addEventListener('click', validateAndFinish);
-        document.getElementById('btnPdfPrint').addEventListener('click', openPdfReportView);
+        initLiveListener();
     });
 </script>
 </body>
