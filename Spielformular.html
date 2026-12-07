@@ -110,27 +110,58 @@
             color: #ef4444;
         }
 
-        .live-top-bar {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
+        .header-print {
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .header-title h1 {
+            color: var(--primary);
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .header-title p {
+            margin: 2px 0 0 0;
+            color: #64748b;
+            font-size: 0.85rem;
+        }
+
+        .spieldaten-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        @media (min-width: 600px) {
+            .spieldaten-grid {
+                grid-template-columns: 1fr 1fr 1fr auto;
+                align-items: end;
+            }
+        }
+
+        .live-group {
+            margin-bottom: 10px;
         }
 
         .live-toggle-btn {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 7px;
-            padding: 6px 12px;
-            border-radius: 999px;
+            padding: 8px 14px;
+            border-radius: 6px;
             border: 1px solid var(--border-color);
             background: #f8fafc;
             color: #334155;
-            font-size: 0.82rem;
+            font-size: 0.88rem;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.15s ease;
+            white-space: nowrap;
         }
 
         .live-toggle-btn:hover {
@@ -152,26 +183,6 @@
 
         .live-toggle-btn.active .live-indicator-dot {
             background: #16a34a;
-        }
-
-        .header-print {
-            border-bottom: 2px solid var(--primary);
-            padding-bottom: 8px;
-            margin-bottom: 15px;
-            text-align: center;
-        }
-
-        .header-title h1 {
-            color: var(--primary);
-            margin: 0;
-            font-size: 1.4rem;
-            font-weight: 700;
-        }
-
-        .header-title p {
-            margin: 2px 0 0 0;
-            color: #64748b;
-            font-size: 0.85rem;
         }
 
         /* Navigation Tabs */
@@ -620,7 +631,8 @@
             gap: 2.5px !important;
         }
 
-        .pdf-export-mode .grid-3 {
+        .pdf-export-mode .grid-3,
+        .pdf-export-mode .spieldaten-grid {
             display: grid !important;
             grid-template-columns: 1fr 1fr 1fr !important;
             gap: 2.5px !important;
@@ -796,13 +808,6 @@
         </div>
     </div>
 
-    <div class="live-top-bar hide-on-pdf">
-        <button type="button" id="btnLiveMode" class="live-toggle-btn" aria-pressed="false" title="Live-Übertragung starten">
-            <span class="live-indicator-dot"></span>
-            <span id="btnLiveLabel">Live</span>
-        </button>
-    </div>
-
     <div class="header-print">
         <div class="header-title">
             <h1>Tischtennis Kreisverband Wesermarsch e.V.</h1>
@@ -818,7 +823,7 @@
 
     <form id="pokalForm" onsubmit="return false;">
         <div id="tab1" class="tab-content active">
-            <div class="grid-3 card">
+            <div class="spieldaten-grid card">
                 <div class="form-group">
                     <label>Spielklasse</label>
                     <select id="spielklasse">
@@ -834,6 +839,13 @@
                 <div class="form-group">
                     <label>Uhrzeit</label>
                     <input type="time" id="uhrzeit">
+                </div>
+                <div class="form-group live-group hide-on-pdf">
+                    <label>&nbsp;</label>
+                    <button type="button" id="btnLiveMode" class="live-toggle-btn" aria-pressed="false" title="Live-Übertragung starten">
+                        <span class="live-indicator-dot"></span>
+                        <span id="btnLiveLabel">Live</span>
+                    </button>
                 </div>
             </div>
 
@@ -3159,4 +3171,3 @@
 </script>
 </body>
 </html>
-
