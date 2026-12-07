@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Start – Wesermarschpokal</title>
+    <!-- Firebase Realtime Database (Compat) -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <style>
@@ -15,8 +16,9 @@
             --text-main: #0f172a;
             --text-muted: #64748b;
             --border-color: #cbd5e1;
-            --completed-bg: #dcfce7;
-            --active-bg: #e0f2fe;
+            --live-bg: #dcfce7;
+            --live-border: #22c55e;
+            --live-text: #166534;
         }
 
         body {
@@ -28,7 +30,7 @@
         }
 
         .container {
-            max-width: 1200px;
+            max-width: 1100px;
             margin: 0 auto;
             background: var(--card-bg);
             border-radius: 12px;
@@ -37,10 +39,10 @@
             position: relative;
         }
 
-        /* Burger Menu Navigation */
+        /* Burger Menu Navigation (wie Übersicht Spiele & Statistik) */
         .burger-menu-container {
             position: absolute;
-            top: 24px;
+            top: 45px;
             left: 20px;
             z-index: 100;
         }
@@ -73,15 +75,13 @@
             background: white;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
             width: 240px;
             padding: 10px 0;
             z-index: 101;
         }
 
-        .drawer-menu.active {
-            display: block;
-        }
+        .drawer-menu.active { display: block; }
 
         .drawer-btn {
             display: block;
@@ -106,7 +106,7 @@
         .header-print {
             border-bottom: 2px solid var(--primary);
             padding-bottom: 8px;
-            margin-bottom: 18px;
+            margin-bottom: 20px;
             text-align: center;
         }
 
@@ -118,33 +118,48 @@
         }
 
         .header-title p {
-            margin: 4px 0 0 0;
+            margin: 2px 0 0 0;
             color: var(--text-muted);
-            font-size: 0.95rem;
-            font-weight: 600;
+            font-size: 0.85rem;
         }
 
-        .live-status-bar {
+        .section-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+
+        .section-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
             flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 14px;
-            font-size: 0.85rem;
-            color: var(--text-muted);
         }
 
-        .live-badge {
+        .section-header h2 {
+            margin: 0;
+            font-size: 1.05rem;
+            color: var(--text-main);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .live-pill {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: #dcfce7;
-            color: #166534;
-            font-weight: 600;
-            padding: 4px 10px;
+            padding: 3px 10px;
             border-radius: 999px;
-            font-size: 0.8rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: var(--live-bg);
+            color: var(--live-text);
+            border: 1px solid var(--live-border);
         }
 
         .live-dot {
@@ -152,177 +167,193 @@
             height: 8px;
             border-radius: 50%;
             background: #16a34a;
+            animation: pulseLive 1.6s infinite;
         }
 
-        .live-list {
+        @keyframes pulseLive {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.85); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .live-games-list {
             display: flex;
             flex-direction: column;
             gap: 10px;
         }
 
-        .live-item {
+        .live-game-item {
+            background: #ffffff;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            background: #f8fafc;
             overflow: hidden;
-            transition: border-color 0.2s ease;
+            transition: border-color 0.15s ease;
         }
 
-        .live-item.expanded {
+        .live-game-item.expanded {
             border-color: var(--primary);
-            background: #ffffff;
         }
 
-        .live-row-summary {
+        .live-game-summary {
             width: 100%;
+            background: none;
             border: none;
-            background: transparent;
             padding: 12px 14px;
-            display: grid;
-            grid-template-columns: 2fr auto auto auto;
-            align-items: center;
-            gap: 10px;
-            text-align: left;
-            cursor: pointer;
-            font-size: 0.92rem;
-            color: var(--text-main);
-        }
-
-        .live-row-summary:hover {
-            background-color: #f1f5f9;
-        }
-
-        .live-matchup {
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .live-klasse {
-            display: block;
-            font-size: 0.78rem;
-            font-weight: 500;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
-
-        .live-stat {
-            white-space: nowrap;
-            font-weight: 600;
-            font-size: 0.88rem;
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 4px 8px;
-        }
-
-        .live-stat strong {
-            color: var(--primary);
-        }
-
-        .live-toggle-icon {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            font-weight: 700;
-            min-width: 18px;
-            text-align: center;
-        }
-
-        .live-details {
-            display: none;
-            padding: 12px 14px;
-            border-top: 1px solid var(--border-color);
-            background: #f8fafc;
-        }
-
-        .live-item.expanded .live-details {
-            display: block;
-        }
-
-        .live-meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 14px;
-            font-size: 0.82rem;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-
-        .match-mini-card {
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            padding: 8px 10px;
-            margin-bottom: 6px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-            font-size: 0.85rem;
+            gap: 12px;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
         }
 
-        .match-mini-card.done {
-            background: var(--completed-bg);
+        .live-game-summary:hover {
+            background: #f8fafc;
         }
 
-        .match-mini-card.current {
-            background: var(--active-bg);
-            border-color: var(--primary);
-        }
-
-        .match-mini-left {
+        .live-game-main {
             display: flex;
-            align-items: center;
-            gap: 8px;
-            flex: 1;
-            min-width: 200px;
+            flex-direction: column;
+            gap: 3px;
         }
 
-        .match-mini-nr {
+        .live-game-teams {
             font-weight: 700;
-            color: var(--text-muted);
+            font-size: 0.95rem;
+            color: var(--text-main);
         }
 
-        .match-mini-sets {
+        .live-game-meta {
             font-size: 0.8rem;
             color: var(--text-muted);
         }
 
-        .match-mini-score {
+        .live-game-score-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .live-score-badge {
+            background: #e0f2fe;
+            color: #0369a1;
             font-weight: 700;
+            font-size: 0.92rem;
+            padding: 5px 10px;
+            border-radius: 6px;
             white-space: nowrap;
         }
 
-        .empty-state {
-            text-align: center;
-            padding: 32px 16px;
-            border: 1px dashed var(--border-color);
-            border-radius: 8px;
-            background: #f8fafc;
+        .live-sets-sub {
+            font-size: 0.78rem;
             color: var(--text-muted);
-            font-size: 0.92rem;
+            font-weight: 600;
+            white-space: nowrap;
         }
 
-        @media (max-width: 640px) {
-            .live-row-summary {
-                grid-template-columns: 1fr auto;
-                gap: 6px 8px;
-            }
+        .live-chevron {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            transition: transform 0.2s ease;
+        }
 
-            .live-matchup {
-                grid-column: 1 / -1;
-            }
+        .live-game-item.expanded .live-chevron {
+            transform: rotate(180deg);
+        }
 
-            .live-toggle-icon {
-                justify-self: end;
-            }
+        .live-game-details {
+            display: none;
+            padding: 0 14px 14px 14px;
+            border-top: 1px dashed var(--border-color);
+            background: #fcfcfd;
+        }
+
+        .live-game-item.expanded .live-game-details {
+            display: block;
+        }
+
+        .detail-table-wrap {
+            overflow-x: auto;
+            margin-top: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: #ffffff;
+        }
+
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.83rem;
+        }
+
+        .detail-table th,
+        .detail-table td {
+            padding: 7px 9px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .detail-table th {
+            background: #f1f5f9;
+            font-weight: 700;
+        }
+
+        .detail-table tr.row-finished {
+            background: #f0fdf4;
+        }
+
+        .empty-live {
+            padding: 18px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            background: #ffffff;
+            border: 1px dashed var(--border-color);
+            border-radius: 8px;
+        }
+
+        .quick-links {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+        }
+
+        .nav-card {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 14px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            text-decoration: none;
+            color: var(--text-main);
+            transition: all 0.15s ease;
+        }
+
+        .nav-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.1);
+        }
+
+        .nav-card strong {
+            color: var(--primary);
+            font-size: 0.96rem;
+        }
+
+        .nav-card span {
+            color: var(--text-muted);
+            font-size: 0.82rem;
         }
     </style>
 </head>
 <body>
 <div class="container">
     <div class="burger-menu-container">
-        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen" aria-label="Menü öffnen">
+        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen">
             <span></span>
             <span></span>
             <span></span>
@@ -337,192 +368,220 @@
     <div class="header-print">
         <div class="header-title">
             <h1>Tischtennis Kreisverband Wesermarsch e.V.</h1>
-            <p>Aktuelle Live Begegnungen</p>
+            <p>Startseite &amp; Live-Spiele Wesermarschpokal</p>
         </div>
     </div>
 
-    <div class="live-status-bar">
-        <span class="live-badge"><span class="live-dot"></span> Live-Räume (max. 6 Std. aktiv)</span>
-        <span id="liveCountLabel">0 aktive Begegnungen</span>
-    </div>
+    <section class="section-card" aria-label="Laufende Live-Spiele">
+        <div class="section-header">
+            <h2>
+                <span>Laufende Live-Spiele</span>
+                <span class="live-pill"><span class="live-dot"></span>LIVE</span>
+            </h2>
+            <span id="liveStatusText" style="font-size: 0.8rem; color: var(--text-muted);">Verbinde mit Live-Dienst...</span>
+        </div>
 
-    <div id="liveGamesList" class="live-list">
-        <div class="empty-state">Lade aktuelle Live-Begegnungen …</div>
-    </div>
+        <div id="liveGamesContainer" class="live-games-list">
+            <div class="empty-live">Lade laufende Spiele...</div>
+        </div>
+    </section>
+
+    <section class="section-card" aria-label="Schnellzugriff">
+        <div class="section-header">
+            <h2>Bereiche</h2>
+        </div>
+        <div class="quick-links">
+            <a href="Spielformular.html" class="nav-card">
+                <strong>📝 Spielformular</strong>
+                <span>Aufstellung erfassen, Sätze eintragen, Live-Modus starten und PDF erstellen.</span>
+            </a>
+            <a href="uebersicht_spiele.html" class="nav-card">
+                <strong>📋 Übersicht Spiele</strong>
+                <span>Abgeschlossene Begegnungen filtern und gespeicherte PDF-Berichte öffnen.</span>
+            </a>
+            <a href="statistik.html" class="nav-card">
+                <strong>📊 Statistik</strong>
+                <span>Spieler- und Vereinsstatistiken aus den archivierten Spielen auswerten.</span>
+            </a>
+        </div>
+    </section>
 </div>
 
 <script>
-    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
     const FIREBASE_CONFIG = {
-        apiKey: '',
-        authDomain: '',
-        databaseURL: '',
-        projectId: '',
-        storageBucket: '',
-        messagingSenderId: '',
-        appId: ''
+        apiKey: "AIzaSyA91oIBW6TXJwJuTOeDplu9Vm48l0w6Fzk",
+        authDomain: "wesermarschpokal-life.firebaseapp.com",
+        databaseURL: "https://wesermarschpokal-life-default-rtdb.europe-west1.firebasedatabase.app",
+        projectId: "wesermarschpokal-life",
+        storageBucket: "wesermarschpokal-life.firebasestorage.app",
+        messagingSenderId: "941425421720",
+        appId: "1:941425421720:web:05d30c18f9da0c021b8fed",
+        measurementId: "G-1X2V94NWB9"
     };
 
+    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
     const expandedRoomIds = new Set();
-    let latestRooms = [];
-    let dbRef = null;
+    let latestRoomsMap = {};
 
-    function isFirebaseConfigured() {
-        return Boolean(FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.apiKey);
+    function formatGermanDate(dateStr) {
+        const match = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!match) return dateStr || '–';
+        return `${match[3]}.${match[2]}.${match[1]}`;
     }
 
-    function pruneExpiredRooms(roomsObj) {
-        if (!roomsObj || typeof roomsObj !== 'object') return [];
-        const now = Date.now();
-        const activeRooms = [];
-
-        Object.entries(roomsObj).forEach(([roomId, data]) => {
-            if (!data || typeof data !== 'object') return;
-            const updatedAt = Number(data.updatedAt || data.createdAt || 0);
-            const isExpired = !updatedAt || (now - updatedAt) > SIX_HOURS_MS;
-
-            if (isExpired) {
-                if (dbRef) {
-                    dbRef.child(roomId).remove().catch(() => {});
-                }
-                return;
-            }
-
-            if (data.status === 'finished') {
-                if (dbRef) {
-                    dbRef.child(roomId).remove().catch(() => {});
-                }
-                return;
-            }
-
-            activeRooms.push({ roomId, ...data, updatedAt });
-        });
-
-        activeRooms.sort((a, b) => b.updatedAt - a.updatedAt);
-        return activeRooms;
-    }
-
-    function escapeHtml(text) {
-        return String(text ?? '')
+    function escapeHtml(value) {
+        return String(value ?? '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
-    function renderLiveRooms(rooms) {
-        latestRooms = rooms;
-        const listEl = document.getElementById('liveGamesList');
-        const countEl = document.getElementById('liveCountLabel');
+    function renderLiveGames(roomsObj) {
+        const container = document.getElementById('liveGamesContainer');
+        const statusText = document.getElementById('liveStatusText');
+        if (!container) return;
 
-        if (countEl) {
-            countEl.textContent = `${rooms.length} ${rooms.length === 1 ? 'aktive Begegnung' : 'aktive Begegnungen'}`;
+        const now = Date.now();
+        const entries = Object.entries(roomsObj || {})
+            .filter(([_, room]) => {
+                if (!room || typeof room !== 'object') return false;
+                const refTime = Number(room.updatedAt || room.createdAt || 0);
+                return refTime > 0 && (now - refTime) <= SIX_HOURS_MS;
+            })
+            .sort((a, b) => Number(b[1].updatedAt || 0) - Number(a[1].updatedAt || 0));
+
+        if (statusText) {
+            statusText.textContent = entries.length === 1
+                ? '1 aktives Spiel'
+                : `${entries.length} aktive Spiele`;
         }
 
-        if (!listEl) return;
-
-        if (!rooms.length) {
-            listEl.innerHTML = '<div class="empty-state">Aktuell sind keine Live-Begegnungen aktiv.</div>';
+        if (entries.length === 0) {
+            container.innerHTML = '<div class="empty-live">Aktuell werden keine Live-Spiele übertragen.</div>';
             return;
         }
 
-        const firstUnfinishedIdx = (matches) => {
-            if (!Array.isArray(matches)) return -1;
-            return matches.findIndex(m => !m || !m.finished);
-        };
+        container.innerHTML = '';
 
-        listEl.innerHTML = rooms.map(room => {
-            const isExpanded = expandedRoomIds.has(room.roomId);
-            const heim = escapeHtml(room.heimName || 'Heim');
-            const gast = escapeHtml(room.gastName || 'Gast');
-            const klasse = escapeHtml(room.spielklasse || '');
-            const punkte = escapeHtml(room.punkte || '0 : 0');
-            const saetze = escapeHtml(room.saetze || '0 : 0');
-            const datum = escapeHtml(room.datum || '');
-            const uhrzeit = escapeHtml(room.uhrzeit || '');
-            const activeIdx = firstUnfinishedIdx(room.matches);
+        entries.forEach(([roomId, room]) => {
+            const isExpanded = expandedRoomIds.has(roomId);
+            const item = document.createElement('div');
+            item.className = `live-game-item${isExpanded ? ' expanded' : ''}`;
 
-            const matchesHtml = Array.isArray(room.matches) && room.matches.length
-                ? room.matches.map((m, idx) => {
-                    const statusClass = m.finished ? 'done' : (idx === activeIdx ? 'current' : '');
-                    const setsText = Array.isArray(m.sets) && m.sets.length ? m.sets.join(', ') : 'noch keine Sätze';
-                    return `
-                        <div class="match-mini-card ${statusClass}">
-                            <div class="match-mini-left">
-                                <span class="match-mini-nr">#${escapeHtml(m.nr || idx + 1)}</span>
-                                <span>${escapeHtml(m.playerA || '')} — ${escapeHtml(m.playerB || '')}</span>
-                            </div>
-                            <span class="match-mini-sets">Sätze: ${escapeHtml(setsText)}</span>
-                            <span class="match-mini-score">${escapeHtml(m.saetzeA ?? 0)} : ${escapeHtml(m.saetzeB ?? 0)} (${escapeHtml(m.punkteA ?? 0)} : ${escapeHtml(m.punkteB ?? 0)})</span>
-                        </div>
-                    `;
-                }).join('')
-                : '<div style="font-size: 0.85rem; color: var(--text-muted);">Noch keine Einzelbegegnungen übertragen.</div>';
+            const heim = room.heimName || 'Heimmannschaft';
+            const gast = room.gastName || 'Gastmannschaft';
+            const klasse = room.spielklasse || '–';
+            const datumFmt = room.datum ? formatGermanDate(room.datum) : '';
+            const uhrzeit = room.uhrzeit || '';
+            const metaParts = [klasse, datumFmt, uhrzeit].filter(Boolean);
 
-            return `
-                <div class="live-item ${isExpanded ? 'expanded' : ''}" data-room-id="${escapeHtml(room.roomId)}">
-                    <button type="button" class="live-row-summary" onclick="toggleRoom('${escapeHtml(room.roomId)}')">
-                        <span class="live-matchup">
-                            ${heim} vs. ${gast}
-                            ${klasse ? `<span class="live-klasse">${klasse}</span>` : ''}
-                        </span>
-                        <span class="live-stat">Punkte: <strong>${punkte}</strong></span>
-                        <span class="live-stat">Sätze: <strong>${saetze}</strong></span>
-                        <span class="live-toggle-icon">${isExpanded ? '−' : '+'}</span>
-                    </button>
-                    <div class="live-details">
-                        <div class="live-meta">
-                            <span>Datum: <strong>${datum || '–'}</strong></span>
-                            <span>Uhrzeit: <strong>${uhrzeit || '–'}</strong></span>
-                            <span>Raum: <strong>${escapeHtml(room.roomId)}</strong></span>
-                        </div>
-                        ${matchesHtml}
-                    </div>
+            const punkte = room.punkte || '0 : 0';
+            const saetze = room.saetze || '0 : 0';
+
+            const summaryBtn = document.createElement('button');
+            summaryBtn.type = 'button';
+            summaryBtn.className = 'live-game-summary';
+            summaryBtn.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
+            summaryBtn.innerHTML = `
+                <div class="live-game-main">
+                    <div class="live-game-teams">${escapeHtml(heim)} — ${escapeHtml(gast)}</div>
+                    <div class="live-game-meta">${escapeHtml(metaParts.join(' • ') || 'Live-Spiel')}</div>
+                </div>
+                <div class="live-game-score-box">
+                    <span class="live-score-badge">${escapeHtml(punkte)} Pkt.</span>
+                    <span class="live-sets-sub">${escapeHtml(saetze)} Sätze</span>
+                    <span class="live-chevron">▼</span>
                 </div>
             `;
-        }).join('');
-    }
 
-    function toggleRoom(roomId) {
-        if (expandedRoomIds.has(roomId)) {
-            expandedRoomIds.delete(roomId);
-        } else {
-            expandedRoomIds.add(roomId);
-        }
-        renderLiveRooms(latestRooms);
-    }
+            summaryBtn.addEventListener('click', () => {
+                if (expandedRoomIds.has(roomId)) {
+                    expandedRoomIds.delete(roomId);
+                } else {
+                    expandedRoomIds.add(roomId);
+                }
+                renderLiveGames(latestRoomsMap);
+            });
 
-    function initLiveListener() {
-        const listEl = document.getElementById('liveGamesList');
-        if (!isFirebaseConfigured() || typeof firebase === 'undefined') {
-            if (listEl) {
-                listEl.innerHTML = '<div class="empty-state">Firebase ist noch nicht konfiguriert. Bitte trage die Zugangsdaten in <code>FIREBASE_CONFIG</code> ein, um Live-Räume anzuzeigen.</div>';
+            const detailsDiv = document.createElement('div');
+            detailsDiv.className = 'live-game-details';
+
+            const matches = Array.isArray(room.matches) ? room.matches : [];
+            if (matches.length === 0) {
+                detailsDiv.innerHTML = '<p style="margin:10px 0 0 0;font-size:0.84rem;color:var(--text-muted);">Noch keine Einzelergebnisse vorhanden.</p>';
+            } else {
+                const rowsHtml = matches.map(m => {
+                    const setsText = Array.isArray(m.sets) && m.sets.length ? m.sets.join(', ') : '–';
+                    const rowClass = m.finished ? ' class="row-finished"' : '';
+                    return `
+                        <tr${rowClass}>
+                            <td>#${escapeHtml(m.nr)}</td>
+                            <td>${escapeHtml(m.playerA || '–')}</td>
+                            <td>${escapeHtml(m.playerB || '–')}</td>
+                            <td>${escapeHtml(setsText)}</td>
+                            <td><strong>${escapeHtml(m.saetzeA ?? 0)} : ${escapeHtml(m.saetzeB ?? 0)}</strong></td>
+                            <td><strong>${escapeHtml(m.punkteA ?? 0)} : ${escapeHtml(m.punkteB ?? 0)}</strong></td>
+                        </tr>
+                    `;
+                }).join('');
+
+                detailsDiv.innerHTML = `
+                    <div class="detail-table-wrap">
+                        <table class="detail-table">
+                            <thead>
+                                <tr>
+                                    <th>Nr.</th>
+                                    <th>Heim</th>
+                                    <th>Gast</th>
+                                    <th>Sätze (Einzel)</th>
+                                    <th>Sätze</th>
+                                    <th>Punkte</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+                `;
             }
+
+            item.appendChild(summaryBtn);
+            item.appendChild(detailsDiv);
+            container.appendChild(item);
+        });
+    }
+
+    function initLiveGamesListener() {
+        const statusText = document.getElementById('liveStatusText');
+        if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.databaseURL) {
+            if (statusText) statusText.textContent = 'Live-Dienst nicht verfügbar';
+            renderLiveGames({});
             return;
         }
 
-        if (!firebase.apps.length) {
-            firebase.initializeApp(FIREBASE_CONFIG);
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(FIREBASE_CONFIG);
+            }
+            const ref = firebase.database().ref('liveGames');
+            ref.on('value', (snapshot) => {
+                latestRoomsMap = snapshot.val() || {};
+                renderLiveGames(latestRoomsMap);
+            }, (err) => {
+                console.error('Fehler beim Lesen der Live-Spiele:', err);
+                if (statusText) statusText.textContent = 'Verbindungsfehler';
+                renderLiveGames({});
+            });
+
+            setInterval(() => {
+                renderLiveGames(latestRoomsMap);
+            }, 30000);
+        } catch (err) {
+            console.error('Firebase-Initialisierung fehlgeschlagen:', err);
+            if (statusText) statusText.textContent = 'Live-Dienst nicht verfügbar';
+            renderLiveGames({});
         }
-        dbRef = firebase.database().ref('liveGames');
-
-        dbRef.on('value', (snapshot) => {
-            const rooms = pruneExpiredRooms(snapshot.val());
-            renderLiveRooms(rooms);
-        }, (err) => {
-            console.error('Fehler beim Laden der Live-Räume:', err);
-            if (listEl) {
-                listEl.innerHTML = '<div class="empty-state">Live-Räume konnten nicht geladen werden. Bitte Internetverbindung prüfen.</div>';
-            }
-        });
-
-        setInterval(() => {
-            if (dbRef) {
-                dbRef.once('value').then(snap => {
-                    renderLiveRooms(pruneExpiredRooms(snap.val()));
-                }).catch(() => {});
-            }
-        }, 60 * 1000);
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -540,7 +599,7 @@
             });
         }
 
-        initLiveListener();
+        initLiveGamesListener();
     });
 </script>
 </body>
