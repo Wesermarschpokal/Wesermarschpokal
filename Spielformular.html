@@ -1716,11 +1716,6 @@
         document.getElementById('archiveLoadModal')?.classList.remove('active');
     }
 
-    function decodeBase64Utf8(base64Str) {
-        const clean = String(base64Str || '').replace(/\n/g, '');
-        return decodeURIComponent(escape(atob(clean)));
-    }
-
     function findTeamOptionValue(selectEl, savedName) {
         if (!selectEl || !savedName) return '';
         const target = String(savedName).trim().toLowerCase();
@@ -1757,6 +1752,14 @@
             toggleManualInput(selectId);
             if (manualEl) manualEl.value = cleanName;
         }
+    }
+
+    function normalizeTimeForInput(timeStr) {
+        const str = String(timeStr || '').trim();
+        const match = str.match(/^(\d{1,2}:\d{2})/);
+        if (!match) return '';
+        const [h, m] = match[1].split(':');
+        return `${h.padStart(2, '0')}:${m}`;
     }
 
     async function openArchiveModal() {
@@ -1873,8 +1876,10 @@
             skEl.value = record.spielklasse;
         }
         if (record.datum) document.getElementById('datum').value = record.datum;
-        if (record.uhrzeit) document.getElementById('uhrzeit').value = record.uhrzeit;
-        if (record.spielende) document.getElementById('spielende').value = record.spielende;
+        if (record.uhrzeit) {
+            const normStart = normalizeTimeForInput(record.uhrzeit);
+            if (normStart) document.getElementById('uhrzeit').value = normStart;
+        }
 
         updateClubDropdowns();
         const heimSelect = document.getElementById('heimName');
@@ -1919,6 +1924,13 @@
         });
 
         calculateMatches();
+
+        const spielendeEl = document.getElementById('spielende');
+        if (spielendeEl) {
+            const normEnd = normalizeTimeForInput(record.spielende);
+            spielendeEl.value = normEnd;
+            spielendeEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
 
         if (record.sigDataA) {
             drawDataUrlToCanvas('sigCanvasA', record.sigDataA, 'A');
