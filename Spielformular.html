@@ -362,8 +362,8 @@
             background: white;
             padding: 20px;
             border-radius: 8px;
-            max-width: 450px;
-            width: 90%;
+            max-width: 520px;
+            width: 92%;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
             max-height: 90vh;
             overflow-y: auto;
@@ -398,6 +398,44 @@
             padding-left: 20px;
             font-size: 0.9rem;
             line-height: 1.6;
+        }
+
+        .archive-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 10px;
+            max-height: 340px;
+            overflow-y: auto;
+        }
+
+        .archive-item-btn {
+            width: 100%;
+            text-align: left;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: inherit;
+        }
+
+        .archive-item-btn:hover {
+            border-color: var(--primary);
+            background: #f0f9ff;
+        }
+
+        .archive-item-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--text-main);
+        }
+
+        .archive-item-meta {
+            font-size: 0.78rem;
+            color: #64748b;
+            margin-top: 2px;
         }
 
         .match-card {
@@ -803,6 +841,7 @@
             <a href="uebersicht_spiele.html" class="drawer-btn">📋 Übersicht Spiele</a>
             <a href="statistik.html" class="drawer-btn">📊 Statistik</a>
             <button type="button" class="drawer-btn" id="btnAdminLogin">🔒 Admin</button>
+            <button type="button" class="drawer-btn" id="btnLoadArchive" style="display: none;">📂 Archiv laden</button>
             <button type="button" class="drawer-btn" id="btnSettings" style="display: none;">⚙️ Einstellungen</button>
             <button type="button" class="drawer-btn danger" id="btnResetGame">🔄 Spiel zurücksetzen</button>
         </div>
@@ -1100,6 +1139,21 @@
     </div>
 </div>
 
+<div class="modal-overlay hide-on-pdf" id="archiveLoadModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Spielbericht aus Archiv laden</h3>
+            <button type="button" class="close-modal" onclick="closeArchiveModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <input type="text" id="archiveFilterInput" placeholder="Nach Verein, Datum oder Spielklasse filtern...">
+            <div id="archiveListContainer" class="archive-list">
+                <div style="color:#64748b;font-size:0.88rem;">Lade Archivliste...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay hide-on-pdf" id="settingsModal">
     <div class="modal-content">
         <div class="modal-header">
@@ -1171,6 +1225,7 @@
     let uploadedFingerprint = '';
     let heimNotPresent = false;
     let gastNotPresent = false;
+    let archiveRecordsCache = [];
 
     // Live-Status & Raum
     let liveEnabled = false;
@@ -1197,6 +1252,14 @@
 
     let sigSignedA = false;
     let sigSignedB = false;
+
+    function updateAdminMenuVisibility() {
+        const show = Boolean(isAdminLoggedIn);
+        const btnSettings = document.getElementById('btnSettings');
+        const btnLoadArchive = document.getElementById('btnLoadArchive');
+        if (btnSettings) btnSettings.style.display = show ? 'block' : 'none';
+        if (btnLoadArchive) btnLoadArchive.style.display = show ? 'block' : 'none';
+    }
 
     function isFirebaseReady() {
         if (!FIREBASE_CONFIG.databaseURL || !FIREBASE_CONFIG.apiKey || typeof firebase === 'undefined') {
@@ -1407,13 +1470,14 @@
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             if (flagName === 'A') sigSignedA = true;
             else sigSignedB = true;
+            saveDraftToLocalStorage();
         };
         img.src = dataUrl;
     }
 
     function getGameFingerprint() {
         const record = buildGameRecord();
-        const { id, timestamp, ...comparable } = record;
+        const { id, timestamp, sigDataA, sigDataB, ...comparable } = record;
         return JSON.stringify(comparable);
     }
 
@@ -1615,8 +1679,8 @@
         if (u === 'Admin' && p === 'Adminwmpokal') {
             closeAdminModal();
             isAdminLoggedIn = true;
-            document.getElementById('btnSettings').style.display = 'block';
-            alert('Login erfolgreich!');
+            updateAdminMenuVisibility();
+            alert('Login erfolgreich! Im Menü stehen nun „Archiv laden“ und „Einstellungen“ zur Verfügung.');
         } else {
             document.getElementById('loginError').style.display = 'block';
         }
@@ -1625,12 +1689,12 @@
     function checkAdminLockOnInput() {
         if (isAdminLoggedIn) {
             isAdminLoggedIn = false;
-            const btnSettings = document.getElementById('btnSettings');
-            if (btnSettings) btnSettings.style.display = 'none';
+            updateAdminMenuVisibility();
         }
     }
 
     function openSettingsModal() {
+        if (!isAdminLoggedIn) return;
         const drawer = document.getElementById('drawerMenu');
         if (drawer) drawer.classList.remove('active');
 
@@ -1647,6 +1711,228 @@
         document.getElementById('settingsModal').classList.add('active');
     }
     function closeSettingsModal() { document.getElementById('settingsModal').classList.remove('active'); }
+
+    function closeArchiveModal() {
+        document.getElementById('archiveLoadModal')?.classList.remove('active');
+    }
+
+    function decodeBase64Utf8(base64Str) {
+        const clean = String(base64Str || '').replace(/\n/g, '');
+        return decodeURIComponent(escape(atob(clean)));
+    }
+
+    function findTeamOptionValue(selectEl, savedName) {
+        if (!selectEl || !savedName) return '';
+        const target = String(savedName).trim().toLowerCase();
+        for (const opt of selectEl.options) {
+            if (!opt.value) continue;
+            const optText = opt.text.trim().toLowerCase();
+            const vereinPart = opt.value.split('||')[0].trim().toLowerCase();
+            if (optText === target || vereinPart === target || optText.startsWith(target + ' (')) {
+                return opt.value;
+            }
+        }
+        return '';
+    }
+
+    function setPlayerSlotFromArchive(selectId, playerName) {
+        const sel = document.getElementById(selectId);
+        const manualEl = document.getElementById(`manual_${selectId}`);
+        if (!sel) return;
+        const cleanName = String(playerName || '').trim();
+        const isDefaultPlaceholder = /^Spieler [ABCXYZ]$/i.test(cleanName);
+
+        if (!cleanName || isDefaultPlaceholder) {
+            sel.value = '';
+            toggleManualInput(selectId);
+            return;
+        }
+
+        const matchedOpt = [...sel.options].find(o => o.value && o.value !== MANUAL_PLAYER_OPTION && o.value.toLowerCase() === cleanName.toLowerCase());
+        if (matchedOpt) {
+            sel.value = matchedOpt.value;
+            toggleManualInput(selectId);
+        } else {
+            sel.value = MANUAL_PLAYER_OPTION;
+            toggleManualInput(selectId);
+            if (manualEl) manualEl.value = cleanName;
+        }
+    }
+
+    async function openArchiveModal() {
+        if (!isAdminLoggedIn) return;
+        const drawer = document.getElementById('drawerMenu');
+        if (drawer) drawer.classList.remove('active');
+
+        const modal = document.getElementById('archiveLoadModal');
+        const listEl = document.getElementById('archiveListContainer');
+        const filterEl = document.getElementById('archiveFilterInput');
+        if (filterEl) filterEl.value = '';
+        if (listEl) listEl.innerHTML = '<div style="color:#64748b;font-size:0.88rem;">Lade gespeicherte Spiele aus GitHub...</div>';
+        modal?.classList.add('active');
+
+        try {
+            const headers = { 'Accept': 'application/vnd.github+json' };
+            const token = getGitHubToken();
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+
+            const dirRes = await fetch(`https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/archiv`, { headers });
+            if (!dirRes.ok) {
+                throw new Error(`Archiv konnte nicht gelesen werden (Status ${dirRes.status})`);
+            }
+            const files = await dirRes.json();
+            const jsonFiles = (Array.isArray(files) ? files : [])
+                .filter(f => f && f.type === 'file' && /\.json$/i.test(f.name) && f.download_url)
+                .sort((a, b) => b.name.localeCompare(a.name));
+
+            const loaded = await Promise.all(jsonFiles.map(async (f) => {
+                try {
+                    const r = await fetch(f.download_url);
+                    const data = await r.json();
+                    return { fileName: f.name, data };
+                } catch (e) {
+                    return null;
+                }
+            }));
+
+            archiveRecordsCache = loaded.filter(Boolean);
+            renderArchiveList('');
+        } catch (err) {
+            if (listEl) {
+                listEl.innerHTML = `<div style="color:#b91c1c;font-size:0.86rem;">Fehler beim Laden des Archivs: ${err.message}</div>`;
+            }
+        }
+    }
+
+    function renderArchiveList(filterText = '') {
+        const listEl = document.getElementById('archiveListContainer');
+        if (!listEl) return;
+        const q = String(filterText || '').trim().toLowerCase();
+
+        const filtered = archiveRecordsCache.filter(({ fileName, data }) => {
+            if (!q) return true;
+            const hay = `${fileName} ${data.heimName || ''} ${data.gastName || ''} ${data.spielklasse || ''} ${data.datum || ''}`.toLowerCase();
+            return hay.includes(q);
+        });
+
+        if (!filtered.length) {
+            listEl.innerHTML = '<div style="color:#64748b;font-size:0.86rem;">Keine passenden Spielberichte gefunden.</div>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        filtered.forEach(({ fileName, data }) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'archive-item-btn';
+            const datumFmt = data.datum ? data.datum.split('-').reverse().join('.') : '–';
+            const punkte = data.punkte || '–';
+            btn.innerHTML = `
+                <div class="archive-item-title">${data.heimName || 'Heim'} — ${data.gastName || 'Gast'} (${punkte})</div>
+                <div class="archive-item-meta">${data.spielklasse || '–'} • ${datumFmt}${data.uhrzeit ? ' • ' + data.uhrzeit : ''} • ${fileName}</div>
+            `;
+            btn.addEventListener('click', () => loadArchiveRecordIntoForm(data));
+            listEl.appendChild(btn);
+        });
+    }
+
+    async function resetFormCleanlyForLoad() {
+        const roomToRemove = liveGameId;
+        uploadedFingerprint = '';
+        heimNotPresent = false;
+        gastNotPresent = false;
+        liveEnabled = false;
+        liveGameId = '';
+        liveRoomCreatedAt = 0;
+        updateLiveButtonUI();
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+        document.getElementById('pokalForm').reset();
+        document.querySelectorAll('.manual-player-input').forEach(input => {
+            input.value = '';
+            input.style.display = 'none';
+        });
+        clearCanvas('sigCanvasA');
+        clearCanvas('sigCanvasB');
+        applyQttrUIVisibility();
+        updateAllDropdowns();
+        updateNoShowButtonsUI();
+        renderMatchTable();
+        if (roomToRemove) {
+            await removeLiveRoom(roomToRemove);
+        }
+    }
+
+    async function loadArchiveRecordIntoForm(record) {
+        if (!isAdminLoggedIn || !record) return;
+        await resetFormCleanlyForLoad();
+
+        isRestoringDraft = true;
+
+        const skEl = document.getElementById('spielklasse');
+        if (record.spielklasse && [...skEl.options].some(o => o.value === record.spielklasse)) {
+            skEl.value = record.spielklasse;
+        }
+        if (record.datum) document.getElementById('datum').value = record.datum;
+        if (record.uhrzeit) document.getElementById('uhrzeit').value = record.uhrzeit;
+        if (record.spielende) document.getElementById('spielende').value = record.spielende;
+
+        updateClubDropdowns();
+        const heimSelect = document.getElementById('heimName');
+        const gastSelect = document.getElementById('gastName');
+        const matchedHeim = findTeamOptionValue(heimSelect, record.heimName);
+        if (matchedHeim) heimSelect.value = matchedHeim;
+
+        updateClubDropdowns();
+        const matchedGast = findTeamOptionValue(gastSelect, record.gastName);
+        if (matchedGast) gastSelect.value = matchedGast;
+
+        updatePlayerDropdowns();
+
+        const auf = record.aufstellung || {};
+        setPlayerSlotFromArchive('spielerA_A', auf.heim?.A || '');
+        updatePlayerDropdowns();
+        setPlayerSlotFromArchive('spielerA_B', auf.heim?.B || '');
+        updatePlayerDropdowns();
+        setPlayerSlotFromArchive('spielerA_C', auf.heim?.C || '');
+        updatePlayerDropdowns();
+
+        setPlayerSlotFromArchive('spielerB_A', auf.gast?.X || '');
+        updatePlayerDropdowns();
+        setPlayerSlotFromArchive('spielerB_B', auf.gast?.Y || '');
+        updatePlayerDropdowns();
+        setPlayerSlotFromArchive('spielerB_C', auf.gast?.Z || '');
+        updatePlayerDropdowns();
+
+        renderMatchTable();
+
+        const matchesArr = Array.isArray(record.matches) ? record.matches : [];
+        matchesArr.forEach((m, idx) => {
+            if (idx >= matchesDef.length) return;
+            const sets = Array.isArray(m.sets) ? m.sets : [];
+            sets.forEach((setScore, sIdx) => {
+                if (sIdx >= 5) return;
+                const input = document.getElementById(`m_${idx}_s${sIdx + 1}`);
+                if (input && setScore) {
+                    input.value = String(setScore).trim();
+                }
+            });
+        });
+
+        calculateMatches();
+
+        if (record.sigDataA) {
+            drawDataUrlToCanvas('sigCanvasA', record.sigDataA, 'A');
+        }
+        if (record.sigDataB) {
+            drawDataUrlToCanvas('sigCanvasB', record.sigDataB, 'B');
+        }
+
+        isRestoringDraft = false;
+        saveDraftToLocalStorage();
+        closeArchiveModal();
+        switchTab('tab1');
+        alert('Spielbericht aus dem Archiv ins Formular geladen.');
+    }
 
     function loadSettings() {
         qttrVorgabeActive = localStorage.getItem('wesermarsch_qttr_vorgabe') === 'true';
@@ -1715,6 +2001,7 @@
     function buildGameRecord() {
         const datum = document.getElementById('datum').value || '';
         const uhrzeit = document.getElementById('uhrzeit').value || '';
+        const spielende = document.getElementById('spielende').value || '';
         const heimName = getSelectedTeamDisplayName('heimName');
         const gastName = getSelectedTeamDisplayName('gastName');
         const spielklasse = document.getElementById('spielklasse').value || 'Erwachsene';
@@ -1832,6 +2119,7 @@
             id: `spiel_${Date.now()}`,
             datum: datum,
             uhrzeit: uhrzeit,
+            spielende: spielende,
             heimName: heimName,
             gastName: gastName,
             spielklasse: spielklasse,
@@ -1850,6 +2138,8 @@
                     Z: getPlayerName('B', 'Z', false)
                 }
             },
+            sigDataA: getCanvasDataUrl('sigCanvasA', sigSignedA),
+            sigDataB: getCanvasDataUrl('sigCanvasB', sigSignedB),
             matches: matchesDetail,
             timestamp: Date.now()
         };
@@ -2998,6 +3288,7 @@
         applyQttrUIVisibility();
         updatePdfFooterHint();
         updateLiveButtonUI();
+        updateAdminMenuVisibility();
 
         const burgerBtn = document.getElementById('burgerBtn');
         const drawerMenu = document.getElementById('drawerMenu');
@@ -3017,6 +3308,10 @@
             modal.addEventListener('click', (e) => {
                 if (e.target === modal) modal.classList.remove('active');
             });
+        });
+
+        document.getElementById('archiveFilterInput')?.addEventListener('input', (e) => {
+            renderArchiveList(e.target.value);
         });
 
         document.getElementById('btnLiveMode')?.addEventListener('click', () => {
@@ -3132,32 +3427,13 @@
         document.getElementById('back-tab2').addEventListener('click', () => switchTab('tab2'));
 
         document.getElementById('btnAdminLogin').addEventListener('click', openAdminModal);
+        document.getElementById('btnLoadArchive').addEventListener('click', openArchiveModal);
         document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
         document.getElementById('btnResetGame').addEventListener('click', async () => {
             if (confirm('Spiel zurücksetzen? Alle gespeicherten Eingaben werden gelöscht.')) {
-                const roomToRemove = liveGameId;
-                uploadedFingerprint = '';
-                heimNotPresent = false;
-                gastNotPresent = false;
-                liveEnabled = false;
-                liveGameId = '';
-                liveRoomCreatedAt = 0;
-                updateLiveButtonUI();
-                localStorage.removeItem(DRAFT_STORAGE_KEY);
-                document.getElementById('pokalForm').reset();
-                document.querySelectorAll('.manual-player-input').forEach(input => {
-                    input.value = '';
-                    input.style.display = 'none';
-                });
-                clearCanvas('sigCanvasA');
-                clearCanvas('sigCanvasB');
-                applyQttrUIVisibility();
-                updateAllDropdowns();
-                updateNoShowButtonsUI();
-                renderMatchTable();
+                await resetFormCleanlyForLoad();
                 switchTab('tab1');
                 if (drawerMenu) drawerMenu.classList.remove('active');
-                await removeLiveRoom(roomToRemove);
             }
         });
 
