@@ -369,6 +369,10 @@
             overflow-y: auto;
         }
 
+        .modal-content.wide-modal {
+            max-width: 720px;
+        }
+
         .modal-header {
             display: flex;
             justify-content: space-between;
@@ -437,6 +441,158 @@
             color: #64748b;
             margin-top: 2px;
         }
+
+        /* Neuigkeiten Editor & Drag-and-Drop Liste im Admin-Modal */
+        .news-editor-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+        }
+
+        .rte-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding: 6px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .rte-btn {
+            padding: 5px 9px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            background: #f8fafc;
+            color: #0f172a;
+            cursor: pointer;
+        }
+
+        .rte-btn:hover {
+            background: #e0f2fe;
+            border-color: var(--primary);
+            color: var(--primary-hover);
+        }
+
+        .rte-editor {
+            min-height: 130px;
+            max-height: 240px;
+            overflow-y: auto;
+            padding: 10px 12px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.92rem;
+            line-height: 1.5;
+            outline: none;
+        }
+
+        .rte-editor:focus {
+            border-color: var(--primary);
+        }
+
+        .rte-editor ul.dash-list {
+            list-style: none;
+            padding-left: 4px;
+        }
+
+        .rte-editor ul.dash-list li::before {
+            content: "– ";
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .news-editor-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .admin-news-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .admin-news-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: grab;
+        }
+
+        .admin-news-item.dragging {
+            opacity: 0.5;
+            border-style: dashed;
+            border-color: var(--primary);
+        }
+
+        .admin-news-item.drag-over {
+            border-top: 3px solid var(--primary);
+        }
+
+        .admin-news-drag-handle {
+            font-size: 1rem;
+            color: #64748b;
+            cursor: grab;
+            padding: 2px 4px;
+            user-select: none;
+        }
+
+        .admin-news-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .admin-news-title {
+            font-weight: 700;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .admin-news-preview {
+            font-size: 0.78rem;
+            color: #64748b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+
+        .admin-news-btns {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .btn-mini {
+            padding: 5px 9px;
+            font-size: 0.78rem;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .btn-mini-edit { background: #0284c7; }
+        .btn-mini-edit:hover { background: #0369a1; }
+        .btn-mini-del { background: #ef4444; }
+        .btn-mini-del:hover { background: #dc2626; }
 
         .match-card {
             background: #ffffff;
@@ -841,6 +997,7 @@
             <a href="uebersicht_spiele.html" class="drawer-btn">📋 Übersicht Spiele</a>
             <a href="statistik.html" class="drawer-btn">📊 Statistik</a>
             <button type="button" class="drawer-btn" id="btnAdminLogin">🔒 Admin</button>
+            <button type="button" class="drawer-btn" id="btnNewsManager" style="display: none;">📰 Neuigkeiten</button>
             <button type="button" class="drawer-btn" id="btnLoadArchive" style="display: none;">📂 Archiv laden</button>
             <button type="button" class="drawer-btn" id="btnSettings" style="display: none;">⚙️ Einstellungen</button>
             <button type="button" class="drawer-btn danger" id="btnResetGame">🔄 Spiel zurücksetzen</button>
@@ -1139,6 +1296,45 @@
     </div>
 </div>
 
+<div class="modal-overlay hide-on-pdf" id="newsManagerModal">
+    <div class="modal-content wide-modal">
+        <div class="modal-header">
+            <h3>Neuigkeiten verwalten</h3>
+            <button type="button" class="close-modal" onclick="closeNewsModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="news-editor-box">
+                <div class="form-group">
+                    <label for="newsTitleInput">Überschrift der News-Box</label>
+                    <input type="text" id="newsTitleInput" placeholder="z. B. Wichtige Hinweise zum Pokalspieltag">
+                </div>
+                <label>Text &amp; Formatierung (Absätze, Umbrüche, Punkte oder Striche)</label>
+                <div class="rte-toolbar" role="toolbar" aria-label="Textformatierung">
+                    <button type="button" class="rte-btn" data-cmd="bold" title="Fett"><strong>F</strong></button>
+                    <button type="button" class="rte-btn" data-cmd="italic" title="Kursiv"><em>K</em></button>
+                    <button type="button" class="rte-btn" data-cmd="underline" title="Unterstrichen"><u>U</u></button>
+                    <button type="button" class="rte-btn" data-list="bullet" title="Aufzählung mit Punkten">• Liste</button>
+                    <button type="button" class="rte-btn" data-list="dash" title="Aufzählung mit Strichen">– Strichliste</button>
+                    <button type="button" class="rte-btn" data-cmd="insertParagraph" title="Absatz / Umbruch">¶ Absatz</button>
+                </div>
+                <div id="newsRichEditor" class="rte-editor" contenteditable="true" aria-label="Neuigkeitstext"></div>
+                <div class="news-editor-actions">
+                    <button type="button" class="btn btn-secondary" id="btnCancelNewsEdit" style="display: none;">Abbrechen</button>
+                    <button type="button" class="btn" id="btnSaveNewsItem">News-Box speichern</button>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <strong style="font-size: 0.9rem;">Angelegte News-Boxen (per Drag &amp; Drop sortierbar)</strong>
+                <span id="newsSaveStatus" style="font-size: 0.78rem; color: #64748b;"></span>
+            </div>
+            <div id="adminNewsList" class="admin-news-list">
+                <div style="color:#64748b;font-size:0.86rem;">Lade Neuigkeiten...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay hide-on-pdf" id="archiveLoadModal">
     <div class="modal-content">
         <div class="modal-header">
@@ -1227,12 +1423,18 @@
     let gastNotPresent = false;
     let archiveRecordsCache = [];
 
+    // Neuigkeiten-State (sortiert wie auf index.html)
+    let adminNewsItems = [];
+    let editingNewsId = null;
+    let draggedNewsIndex = null;
+
     // Live-Status & Raum
     let liveEnabled = false;
     let liveGameId = '';
     let liveRoomCreatedAt = 0;
     let liveSyncTimer = null;
     let liveDbRef = null;
+    let newsDbRef = null;
 
     const matchesDef = [
         { type: 'doppel', keysA: ['A', 'B'], keysB: ['X', 'Y'] },
@@ -1257,8 +1459,10 @@
         const show = Boolean(isAdminLoggedIn);
         const btnSettings = document.getElementById('btnSettings');
         const btnLoadArchive = document.getElementById('btnLoadArchive');
+        const btnNewsManager = document.getElementById('btnNewsManager');
         if (btnSettings) btnSettings.style.display = show ? 'block' : 'none';
         if (btnLoadArchive) btnLoadArchive.style.display = show ? 'block' : 'none';
+        if (btnNewsManager) btnNewsManager.style.display = show ? 'block' : 'none';
     }
 
     function isFirebaseReady() {
@@ -1271,7 +1475,302 @@
         if (!liveDbRef) {
             liveDbRef = firebase.database().ref('liveGames');
         }
+        if (!newsDbRef) {
+            newsDbRef = firebase.database().ref('newsItems');
+        }
         return true;
+    }
+
+    function normalizeNewsItems(raw) {
+        if (!raw) return [];
+        const arr = Array.isArray(raw)
+            ? raw.map((item, idx) => item ? ({ ...item, id: item.id || `news_${idx}`, order: typeof item.order === 'number' ? item.order : idx }) : null)
+            : Object.entries(raw).map(([key, item], idx) => item ? ({ ...item, id: item.id || key, order: typeof item.order === 'number' ? item.order : idx }) : null);
+
+        return arr
+            .filter(Boolean)
+            .sort((a, b) => {
+                const diff = (a.order ?? 0) - (b.order ?? 0);
+                if (diff !== 0) return diff;
+                return (a.createdAt || 0) - (b.createdAt || 0);
+            })
+            .map((item, idx) => ({ ...item, order: idx }));
+    }
+
+    function sanitizeNewsHtml(rawHtml) {
+        const template = document.createElement('template');
+        template.innerHTML = String(rawHtml || '');
+        const allowedTags = new Set([
+            'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S',
+            'UL', 'OL', 'LI', 'DIV', 'SPAN'
+        ]);
+
+        function cleanNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent || '');
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return document.createDocumentFragment();
+            }
+            const tagName = node.tagName.toUpperCase();
+            if (!allowedTags.has(tagName)) {
+                const frag = document.createDocumentFragment();
+                Array.from(node.childNodes).forEach(ch => frag.appendChild(cleanNode(ch)));
+                return frag;
+            }
+            const el = document.createElement(tagName.toLowerCase());
+            if (tagName === 'UL' && node.classList && node.classList.contains('dash-list')) {
+                el.classList.add('dash-list');
+            }
+            Array.from(node.childNodes).forEach(ch => el.appendChild(cleanNode(ch)));
+            return el;
+        }
+
+        const wrapper = document.createElement('div');
+        Array.from(template.content.childNodes).forEach(ch => wrapper.appendChild(cleanNode(ch)));
+        return wrapper.innerHTML;
+    }
+
+    function initNewsListener() {
+        if (!isFirebaseReady()) return;
+        newsDbRef.on('value', (snap) => {
+            adminNewsItems = normalizeNewsItems(snap.val() || {});
+            if (document.getElementById('newsManagerModal')?.classList.contains('active')) {
+                renderAdminNewsList();
+            }
+        }, (err) => {
+            console.warn('Fehler beim Laden der Neuigkeiten:', err);
+        });
+    }
+
+    async function persistNewsOrderAndItems() {
+        const statusEl = document.getElementById('newsSaveStatus');
+        adminNewsItems = adminNewsItems.map((item, idx) => ({ ...item, order: idx }));
+        const mapPayload = {};
+        adminNewsItems.forEach((item, idx) => {
+            mapPayload[item.id] = {
+                id: item.id,
+                title: item.title,
+                contentHtml: item.contentHtml,
+                order: idx,
+                createdAt: item.createdAt || Date.now(),
+                updatedAt: Date.now()
+            };
+        });
+
+        if (isFirebaseReady()) {
+            try {
+                await newsDbRef.set(mapPayload);
+                if (statusEl) statusEl.textContent = 'Gespeichert';
+            } catch (e) {
+                if (statusEl) statusEl.textContent = 'Speicherfehler';
+                alert('Fehler beim Speichern der Neuigkeiten: ' + e.message);
+            }
+        }
+    }
+
+    function resetNewsEditorForm() {
+        editingNewsId = null;
+        const titleInput = document.getElementById('newsTitleInput');
+        const editor = document.getElementById('newsRichEditor');
+        const cancelBtn = document.getElementById('btnCancelNewsEdit');
+        const saveBtn = document.getElementById('btnSaveNewsItem');
+        if (titleInput) titleInput.value = '';
+        if (editor) editor.innerHTML = '';
+        if (cancelBtn) cancelBtn.style.display = 'none';
+        if (saveBtn) saveBtn.textContent = 'News-Box speichern';
+    }
+
+    function startEditNewsItem(id) {
+        const item = adminNewsItems.find(n => n.id === id);
+        if (!item) return;
+        editingNewsId = item.id;
+        const titleInput = document.getElementById('newsTitleInput');
+        const editor = document.getElementById('newsRichEditor');
+        const cancelBtn = document.getElementById('btnCancelNewsEdit');
+        const saveBtn = document.getElementById('btnSaveNewsItem');
+        if (titleInput) titleInput.value = item.title || '';
+        if (editor) editor.innerHTML = sanitizeNewsHtml(item.contentHtml || '');
+        if (cancelBtn) cancelBtn.style.display = 'inline-block';
+        if (saveBtn) saveBtn.textContent = 'Änderung speichern';
+        titleInput?.focus();
+    }
+
+    async function deleteNewsItem(id) {
+        if (!isAdminLoggedIn) return;
+        if (!confirm('Diese News-Box wirklich löschen?')) return;
+        adminNewsItems = adminNewsItems.filter(n => n.id !== id);
+        if (editingNewsId === id) {
+            resetNewsEditorForm();
+        }
+        await persistNewsOrderAndItems();
+        renderAdminNewsList();
+    }
+
+    function insertDashListInEditor() {
+        const editor = document.getElementById('newsRichEditor');
+        if (!editor) return;
+        editor.focus();
+        const sel = window.getSelection();
+        let selectedText = '';
+        if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+            selectedText = sel.toString().trim();
+        }
+
+        const ul = document.createElement('ul');
+        ul.className = 'dash-list';
+        const lines = selectedText
+            ? selectedText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+            : ['Eintrag'];
+        lines.forEach(line => {
+            const li = document.createElement('li');
+            li.textContent = line;
+            ul.appendChild(li);
+        });
+
+        if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+            const range = sel.getRangeAt(0);
+            range.deleteContents();
+            range.insertNode(ul);
+            const afterP = document.createElement('p');
+            afterP.innerHTML = '<br>';
+            ul.after(afterP);
+        } else {
+            editor.appendChild(ul);
+        }
+    }
+
+    function renderAdminNewsList() {
+        const listEl = document.getElementById('adminNewsList');
+        if (!listEl) return;
+
+        if (!adminNewsItems.length) {
+            listEl.innerHTML = '<div style="color:#64748b;font-size:0.86rem;">Noch keine News-Boxen angelegt.</div>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        adminNewsItems.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.className = 'admin-news-item';
+            row.draggable = true;
+            row.dataset.index = String(idx);
+
+            const tmp = document.createElement('div');
+            tmp.innerHTML = item.contentHtml || '';
+            const plainPreview = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+
+            row.innerHTML = `
+                <span class="admin-news-drag-handle" title="Ziehen zum Verschieben">☰</span>
+                <div class="admin-news-info">
+                    <div class="admin-news-title">${idx + 1}. ${item.title || 'Ohne Überschrift'}</div>
+                    <div class="admin-news-preview">${plainPreview || 'Kein Text'}</div>
+                </div>
+                <div class="admin-news-btns">
+                    <button type="button" class="btn-mini btn-mini-edit">Bearbeiten</button>
+                    <button type="button" class="btn-mini btn-mini-del">Löschen</button>
+                </div>
+            `;
+
+            row.querySelector('.btn-mini-edit').addEventListener('click', () => startEditNewsItem(item.id));
+            row.querySelector('.btn-mini-del').addEventListener('click', () => deleteNewsItem(item.id));
+
+            row.addEventListener('dragstart', (e) => {
+                draggedNewsIndex = idx;
+                row.classList.add('dragging');
+                if (e.dataTransfer) {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(idx));
+                }
+            });
+
+            row.addEventListener('dragend', () => {
+                row.classList.remove('dragging');
+                listEl.querySelectorAll('.admin-news-item').forEach(el => el.classList.remove('drag-over'));
+                draggedNewsIndex = null;
+            });
+
+            row.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                row.classList.add('drag-over');
+            });
+
+            row.addEventListener('dragleave', () => {
+                row.classList.remove('drag-over');
+            });
+
+            row.addEventListener('drop', async (e) => {
+                e.preventDefault();
+                row.classList.remove('drag-over');
+                const fromIdx = draggedNewsIndex !== null
+                    ? draggedNewsIndex
+                    : parseInt(e.dataTransfer?.getData('text/plain') || '-1', 10);
+                const toIdx = idx;
+                if (fromIdx < 0 || fromIdx === toIdx || fromIdx >= adminNewsItems.length) return;
+
+                const moved = adminNewsItems.splice(fromIdx, 1)[0];
+                adminNewsItems.splice(toIdx, 0, moved);
+                await persistNewsOrderAndItems();
+                renderAdminNewsList();
+            });
+
+            listEl.appendChild(row);
+        });
+    }
+
+    function openNewsModal() {
+        if (!isAdminLoggedIn) return;
+        const drawer = document.getElementById('drawerMenu');
+        if (drawer) drawer.classList.remove('active');
+        resetNewsEditorForm();
+        const statusEl = document.getElementById('newsSaveStatus');
+        if (statusEl) statusEl.textContent = '';
+        renderAdminNewsList();
+        document.getElementById('newsManagerModal')?.classList.add('active');
+    }
+
+    function closeNewsModal() {
+        document.getElementById('newsManagerModal')?.classList.remove('active');
+        resetNewsEditorForm();
+    }
+
+    async function handleSaveNewsItem() {
+        if (!isAdminLoggedIn) return;
+        const titleInput = document.getElementById('newsTitleInput');
+        const editor = document.getElementById('newsRichEditor');
+        const title = (titleInput?.value || '').trim();
+        const cleanHtml = sanitizeNewsHtml(editor?.innerHTML || '');
+        const textCheck = cleanHtml.replace(/<[^>]*>/g, '').trim();
+
+        if (!title && !textCheck) {
+            alert('Bitte gib eine Überschrift oder einen Text ein.');
+            return;
+        }
+
+        const finalTitle = title || 'Neuigkeit';
+        if (editingNewsId) {
+            const idx = adminNewsItems.findIndex(n => n.id === editingNewsId);
+            if (idx !== -1) {
+                adminNewsItems[idx] = {
+                    ...adminNewsItems[idx],
+                    title: finalTitle,
+                    contentHtml: cleanHtml
+                };
+            }
+        } else {
+            adminNewsItems.push({
+                id: `news_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                title: finalTitle,
+                contentHtml: cleanHtml,
+                order: adminNewsItems.length,
+                createdAt: Date.now()
+            });
+        }
+
+        await persistNewsOrderAndItems();
+        resetNewsEditorForm();
+        renderAdminNewsList();
     }
 
     function updateLiveButtonUI() {
@@ -1680,7 +2179,8 @@
             closeAdminModal();
             isAdminLoggedIn = true;
             updateAdminMenuVisibility();
-            alert('Login erfolgreich! Im Menü stehen nun „Archiv laden“ und „Einstellungen“ zur Verfügung.');
+            initNewsListener();
+            alert('Login erfolgreich! Im Menü stehen nun „Neuigkeiten“, „Archiv laden“ und „Einstellungen“ zur Verfügung.');
         } else {
             document.getElementById('loginError').style.display = 'block';
         }
@@ -3301,6 +3801,7 @@
         updatePdfFooterHint();
         updateLiveButtonUI();
         updateAdminMenuVisibility();
+        isFirebaseReady();
 
         const burgerBtn = document.getElementById('burgerBtn');
         const drawerMenu = document.getElementById('drawerMenu');
@@ -3321,6 +3822,32 @@
                 if (e.target === modal) modal.classList.remove('active');
             });
         });
+
+        document.querySelectorAll('.rte-toolbar .rte-btn[data-cmd]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cmd = btn.getAttribute('data-cmd');
+                const editor = document.getElementById('newsRichEditor');
+                if (!editor || !cmd) return;
+                editor.focus();
+                document.execCommand(cmd, false, null);
+            });
+        });
+
+        document.querySelectorAll('.rte-toolbar .rte-btn[data-list="bullet"]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const editor = document.getElementById('newsRichEditor');
+                if (!editor) return;
+                editor.focus();
+                document.execCommand('insertUnorderedList', false, null);
+            });
+        });
+
+        document.querySelectorAll('.rte-toolbar .rte-btn[data-list="dash"]').forEach(btn => {
+            btn.addEventListener('click', insertDashListInEditor);
+        });
+
+        document.getElementById('btnSaveNewsItem')?.addEventListener('click', handleSaveNewsItem);
+        document.getElementById('btnCancelNewsEdit')?.addEventListener('click', resetNewsEditorForm);
 
         document.getElementById('archiveFilterInput')?.addEventListener('input', (e) => {
             renderArchiveList(e.target.value);
@@ -3439,6 +3966,7 @@
         document.getElementById('back-tab2').addEventListener('click', () => switchTab('tab2'));
 
         document.getElementById('btnAdminLogin').addEventListener('click', openAdminModal);
+        document.getElementById('btnNewsManager').addEventListener('click', openNewsModal);
         document.getElementById('btnLoadArchive').addEventListener('click', openArchiveModal);
         document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
         document.getElementById('btnResetGame').addEventListener('click', async () => {
