@@ -529,13 +529,16 @@
             background: #ffffff;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            cursor: grab;
+            user-select: none;
+            touch-action: none;
         }
 
         .admin-news-item.dragging {
-            opacity: 0.5;
-            border-style: dashed;
+            opacity: 0.65;
             border-color: var(--primary);
+            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.2);
+            position: relative;
+            z-index: 20;
         }
 
         .admin-news-item.drag-over {
@@ -543,11 +546,12 @@
         }
 
         .admin-news-drag-handle {
-            font-size: 1rem;
-            color: #64748b;
+            font-size: 1.15rem;
+            color: var(--primary);
             cursor: grab;
-            padding: 2px 4px;
+            padding: 4px 6px;
             user-select: none;
+            touch-action: none;
         }
 
         .admin-news-info {
@@ -587,6 +591,20 @@
             cursor: pointer;
             font-weight: 600;
             color: #fff;
+        }
+
+        .btn-mini-move {
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+
+        .btn-mini-move:hover:not(:disabled) {
+            background: #cbd5e1;
+        }
+
+        .btn-mini-move:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
         }
 
         .btn-mini-edit { background: #0284c7; }
@@ -1325,7 +1343,7 @@
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <strong style="font-size: 0.9rem;">Angelegte News-Boxen (per Drag &amp; Drop sortierbar)</strong>
+                <strong style="font-size: 0.9rem;">Angelegte News-Boxen (per Drag &amp; Drop oder Pfeile sortierbar)</strong>
                 <span id="newsSaveStatus" style="font-size: 0.78rem; color: #64748b;"></span>
             </div>
             <div id="adminNewsList" class="admin-news-list">
@@ -1426,7 +1444,7 @@
     // Neuigkeiten-State (sortiert wie auf index.html)
     let adminNewsItems = [];
     let editingNewsId = null;
-    let draggedNewsIndex = null;
+    let pointerDragState = null;
 
     // Live-Status & Raum
     let liveEnabled = false;
@@ -1534,6 +1552,7 @@
     function initNewsListener() {
         if (!isFirebaseReady()) return;
         newsDbRef.on('value', (snap) => {
+            if (pointerDragState) return;
             adminNewsItems = normalizeNewsItems(snap.val() || {});
             if (document.getElementById('newsManagerModal')?.classList.contains('active')) {
                 renderAdminNewsList();
@@ -1603,8 +1622,8 @@
         if (editingNewsId === id) {
             resetNewsEditorForm();
         }
-        await persistNewsOrderAndItems();
         renderAdminNewsList();
+        await persistNewsOrderAndItems();
     }
 
     function insertDashListInEditor() {
@@ -1640,6 +1659,103 @@
         }
     }
 
+    async function moveNewsItemByOffset(fromIdx, delta) {
+        if (!isAdminLoggedIn) return;
+        const toIdx = fromIdx + delta;
+        if (fromIdx < 0 || toIdx < 0 || fromIdx >= adminNewsItems.length || toIdx >= adminNewsItems.length) {
+            return;
+        }
+        const moved = adminNewsItems.splice(fromIdx, 1)[0];
+        adminNewsItems.splice(toIdx, 0, moved);
+        renderAdminNewsList();
+        await persistNewsOrderAndItems();
+    }
+
+    function clearDragOverMarkers() {
+        document.querySelectorAll('#adminNewsList .admin-news-item').forEach(el => {
+            el.classList.remove('drag-over', 'dragging');
+            el.style.transform = '';
+        });
+    }
+
+    function handleNewsPointerDown(e, idx, rowEl) {
+        if (!isAdminLoggedIn) return;
+        if (e.target.closest('button')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        const handle = e.target.closest('.admin-news-drag-handle');
+        if (!handle && e.pointerType === 'mouse') {
+            return;
+        }
+
+        e.preventDefault();
+        try {
+            rowEl.setPointerCapture(e.pointerId);
+        } catch (_) {}
+
+        pointerDragState = {
+            pointerId: e.pointerId,
+            fromIdx: idx,
+            targetIdx: idx,
+            startY: e.clientY,
+            rowEl
+        };
+        rowEl.classList.add('dragging');
+    }
+
+    function handleNewsPointerMove(e) {
+        if (!pointerDragState || e.pointerId !== pointerDragState.pointerId) return;
+        e.preventDefault();
+
+        const deltaY = e.clientY - pointerDragState.startY;
+        pointerDragState.rowEl.style.transform = `translateY(${deltaY}px)`;
+
+        const listEl = document.getElementById('adminNewsList');
+        if (!listEl) return;
+        const rows = Array.from(listEl.querySelectorAll('.admin-news-item'));
+
+        rows.forEach(r => r.classList.remove('drag-over'));
+
+        let newTargetIdx = pointerDragState.fromIdx;
+        for (let i = 0; i < rows.length; i++) {
+            const rect = rows[i].getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (e.clientY > midY) {
+                newTargetIdx = Math.min(rows.length - 1, i + 1);
+            } else if (i === 0 && e.clientY <= midY) {
+                newTargetIdx = 0;
+                break;
+            }
+        }
+
+        newTargetIdx = Math.max(0, Math.min(rows.length - 1, newTargetIdx));
+        pointerDragState.targetIdx = newTargetIdx;
+        if (newTargetIdx !== pointerDragState.fromIdx && rows[newTargetIdx]) {
+            rows[newTargetIdx].classList.add('drag-over');
+        }
+    }
+
+    async function handleNewsPointerUp(e) {
+        if (!pointerDragState || e.pointerId !== pointerDragState.pointerId) return;
+        e.preventDefault();
+
+        const { fromIdx, targetIdx, rowEl, pointerId } = pointerDragState;
+        pointerDragState = null;
+
+        try {
+            rowEl.releasePointerCapture(pointerId);
+        } catch (_) {}
+
+        clearDragOverMarkers();
+
+        if (fromIdx !== targetIdx && fromIdx >= 0 && targetIdx >= 0 && fromIdx < adminNewsItems.length) {
+            const moved = adminNewsItems.splice(fromIdx, 1)[0];
+            adminNewsItems.splice(targetIdx, 0, moved);
+            renderAdminNewsList();
+            await persistNewsOrderAndItems();
+        }
+    }
+
     function renderAdminNewsList() {
         const listEl = document.getElementById('adminNewsList');
         if (!listEl) return;
@@ -1653,7 +1769,6 @@
         adminNewsItems.forEach((item, idx) => {
             const row = document.createElement('div');
             row.className = 'admin-news-item';
-            row.draggable = true;
             row.dataset.index = String(idx);
 
             const tmp = document.createElement('div');
@@ -1667,53 +1782,22 @@
                     <div class="admin-news-preview">${plainPreview || 'Kein Text'}</div>
                 </div>
                 <div class="admin-news-btns">
+                    <button type="button" class="btn-mini btn-mini-move btn-up" title="Nach oben" ${idx === 0 ? 'disabled' : ''}>▲</button>
+                    <button type="button" class="btn-mini btn-mini-move btn-down" title="Nach unten" ${idx === adminNewsItems.length - 1 ? 'disabled' : ''}>▼</button>
                     <button type="button" class="btn-mini btn-mini-edit">Bearbeiten</button>
                     <button type="button" class="btn-mini btn-mini-del">Löschen</button>
                 </div>
             `;
 
+            row.querySelector('.btn-up').addEventListener('click', () => moveNewsItemByOffset(idx, -1));
+            row.querySelector('.btn-down').addEventListener('click', () => moveNewsItemByOffset(idx, 1));
             row.querySelector('.btn-mini-edit').addEventListener('click', () => startEditNewsItem(item.id));
             row.querySelector('.btn-mini-del').addEventListener('click', () => deleteNewsItem(item.id));
 
-            row.addEventListener('dragstart', (e) => {
-                draggedNewsIndex = idx;
-                row.classList.add('dragging');
-                if (e.dataTransfer) {
-                    e.dataTransfer.effectAllowed = 'move';
-                    e.dataTransfer.setData('text/plain', String(idx));
-                }
-            });
-
-            row.addEventListener('dragend', () => {
-                row.classList.remove('dragging');
-                listEl.querySelectorAll('.admin-news-item').forEach(el => el.classList.remove('drag-over'));
-                draggedNewsIndex = null;
-            });
-
-            row.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-                row.classList.add('drag-over');
-            });
-
-            row.addEventListener('dragleave', () => {
-                row.classList.remove('drag-over');
-            });
-
-            row.addEventListener('drop', async (e) => {
-                e.preventDefault();
-                row.classList.remove('drag-over');
-                const fromIdx = draggedNewsIndex !== null
-                    ? draggedNewsIndex
-                    : parseInt(e.dataTransfer?.getData('text/plain') || '-1', 10);
-                const toIdx = idx;
-                if (fromIdx < 0 || fromIdx === toIdx || fromIdx >= adminNewsItems.length) return;
-
-                const moved = adminNewsItems.splice(fromIdx, 1)[0];
-                adminNewsItems.splice(toIdx, 0, moved);
-                await persistNewsOrderAndItems();
-                renderAdminNewsList();
-            });
+            row.addEventListener('pointerdown', (e) => handleNewsPointerDown(e, idx, row));
+            row.addEventListener('pointermove', handleNewsPointerMove);
+            row.addEventListener('pointerup', handleNewsPointerUp);
+            row.addEventListener('pointercancel', handleNewsPointerUp);
 
             listEl.appendChild(row);
         });
@@ -1768,9 +1852,9 @@
             });
         }
 
+        renderAdminNewsList();
         await persistNewsOrderAndItems();
         resetNewsEditorForm();
-        renderAdminNewsList();
     }
 
     function updateLiveButtonUI() {
