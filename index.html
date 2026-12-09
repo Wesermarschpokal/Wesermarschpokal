@@ -39,7 +39,7 @@
             position: relative;
         }
 
-        /* Burger Menu Navigation (wie Übersicht Spiele & Statistik) */
+        /* Burger Menu Navigation */
         .burger-menu-container {
             position: absolute;
             top: 45px;
@@ -128,7 +128,11 @@
             border: 1px solid var(--border-color);
             border-radius: 10px;
             padding: 16px;
-            margin-bottom: 10px;
+            margin-bottom: 16px;
+        }
+
+        .section-card:last-child {
+            margin-bottom: 0;
         }
 
         .section-header {
@@ -314,6 +318,65 @@
             border: 1px dashed var(--border-color);
             border-radius: 8px;
         }
+
+        /* Neuigkeiten-Bereich (statisch / nicht verschiebbar auf index.html) */
+        .news-boxes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .news-box {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-left: 4px solid var(--primary);
+            border-radius: 8px;
+            padding: 14px 16px;
+            user-select: text;
+        }
+
+        .news-box-title {
+            margin: 0 0 8px 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .news-box-body {
+            font-size: 0.92rem;
+            line-height: 1.55;
+            color: var(--text-main);
+            word-wrap: break-word;
+        }
+
+        .news-box-body p {
+            margin: 0 0 8px 0;
+        }
+
+        .news-box-body p:last-child {
+            margin-bottom: 0;
+        }
+
+        .news-box-body ul,
+        .news-box-body ol {
+            margin: 4px 0 8px 0;
+            padding-left: 22px;
+        }
+
+        .news-box-body ul.dash-list {
+            list-style: none;
+            padding-left: 4px;
+        }
+
+        .news-box-body ul.dash-list li::before {
+            content: "– ";
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .news-box-body li {
+            margin-bottom: 3px;
+        }
     </style>
 </head>
 <body>
@@ -351,6 +414,17 @@
             <div class="empty-live">Lade laufende Spiele...</div>
         </div>
     </section>
+
+    <section class="section-card" id="newsSection" aria-label="Neuigkeiten">
+        <div class="section-header">
+            <h2><span>Neuigkeiten</span></h2>
+            <span id="newsStatusText" style="font-size: 0.8rem; color: var(--text-muted);">Lade Neuigkeiten...</span>
+        </div>
+
+        <div id="newsContainer" class="news-boxes-list">
+            <div class="empty-live">Lade Neuigkeiten...</div>
+        </div>
+    </section>
 </div>
 
 <script>
@@ -368,6 +442,7 @@
     const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
     const expandedRoomIds = new Set();
     let latestRoomsMap = {};
+    let latestNewsList = [];
 
     function formatGermanDate(dateStr) {
         const match = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -382,6 +457,91 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeNewsHtml(rawHtml) {
+        const template = document.createElement('template');
+        template.innerHTML = String(rawHtml || '');
+
+        const allowedTags = new Set([
+            'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S',
+            'UL', 'OL', 'LI', 'DIV', 'SPAN'
+        ]);
+
+        function cleanNode(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent || '');
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return document.createDocumentFragment();
+            }
+
+            const tagName = node.tagName.toUpperCase();
+            if (!allowedTags.has(tagName)) {
+                const frag = document.createDocumentFragment();
+                Array.from(node.childNodes).forEach(ch => frag.appendChild(cleanNode(ch)));
+                return frag;
+            }
+
+            const cleanEl = document.createElement(tagName.toLowerCase());
+            if (tagName === 'UL' && node.classList && node.classList.contains('dash-list')) {
+                cleanEl.classList.add('dash-list');
+            }
+
+            Array.from(node.childNodes).forEach(ch => {
+                cleanEl.appendChild(cleanNode(ch));
+            });
+            return cleanEl;
+        }
+
+        const out = document.createElement('div');
+        Array.from(template.content.childNodes).forEach(ch => out.appendChild(cleanNode(ch)));
+        return out.innerHTML;
+    }
+
+    function normalizeNewsCollection(rawNews) {
+        if (!rawNews) return [];
+        const items = Array.isArray(rawNews)
+            ? rawNews.map((item, idx) => item ? ({ ...item, id: item.id || `news_${idx}`, order: typeof item.order === 'number' ? item.order : idx }) : null)
+            : Object.entries(rawNews).map(([key, item], idx) => item ? ({ ...item, id: item.id || key, order: typeof item.order === 'number' ? item.order : idx }) : null);
+
+        return items
+            .filter(Boolean)
+            .sort((a, b) => {
+                const orderDiff = (a.order ?? 0) - (b.order ?? 0);
+                if (orderDiff !== 0) return orderDiff;
+                return (a.createdAt || 0) - (b.createdAt || 0);
+            });
+    }
+
+    function renderNewsSection(newsList) {
+        const container = document.getElementById('newsContainer');
+        const statusText = document.getElementById('newsStatusText');
+        if (!container) return;
+
+        const sorted = normalizeNewsCollection(newsList);
+        if (statusText) {
+            statusText.textContent = sorted.length === 1 ? '1 Meldung' : `${sorted.length} Meldungen`;
+        }
+
+        if (sorted.length === 0) {
+            container.innerHTML = '<div class="empty-live">Aktuell liegen keine Neuigkeiten vor.</div>';
+            return;
+        }
+
+        container.innerHTML = '';
+        sorted.forEach((item) => {
+            const box = document.createElement('article');
+            box.className = 'news-box';
+            const titleText = String(item.title || 'Neuigkeit').trim() || 'Neuigkeit';
+            const safeBody = sanitizeNewsHtml(item.contentHtml || '');
+
+            box.innerHTML = `
+                <h3 class="news-box-title">${escapeHtml(titleText)}</h3>
+                <div class="news-box-body">${safeBody || '<p>–</p>'}</div>
+            `;
+            container.appendChild(box);
+        });
     }
 
     function renderLiveGames(roomsObj) {
@@ -498,11 +658,15 @@
         });
     }
 
-    function initLiveGamesListener() {
+    function initFirebaseListeners() {
         const statusText = document.getElementById('liveStatusText');
+        const newsStatus = document.getElementById('newsStatusText');
+
         if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.databaseURL) {
             if (statusText) statusText.textContent = 'Live-Dienst nicht verfügbar';
+            if (newsStatus) newsStatus.textContent = 'Offline';
             renderLiveGames({});
+            renderNewsSection([]);
             return;
         }
 
@@ -510,8 +674,9 @@
             if (!firebase.apps.length) {
                 firebase.initializeApp(FIREBASE_CONFIG);
             }
-            const ref = firebase.database().ref('liveGames');
-            ref.on('value', (snapshot) => {
+
+            const liveRef = firebase.database().ref('liveGames');
+            liveRef.on('value', (snapshot) => {
                 latestRoomsMap = snapshot.val() || {};
                 renderLiveGames(latestRoomsMap);
             }, (err) => {
@@ -520,13 +685,25 @@
                 renderLiveGames({});
             });
 
+            const newsRef = firebase.database().ref('newsItems');
+            newsRef.on('value', (snapshot) => {
+                latestNewsList = normalizeNewsCollection(snapshot.val() || {});
+                renderNewsSection(latestNewsList);
+            }, (err) => {
+                console.error('Fehler beim Lesen der Neuigkeiten:', err);
+                if (newsStatus) newsStatus.textContent = 'Verbindungsfehler';
+                renderNewsSection([]);
+            });
+
             setInterval(() => {
                 renderLiveGames(latestRoomsMap);
             }, 30000);
         } catch (err) {
             console.error('Firebase-Initialisierung fehlgeschlagen:', err);
             if (statusText) statusText.textContent = 'Live-Dienst nicht verfügbar';
+            if (newsStatus) newsStatus.textContent = 'Nicht verfügbar';
             renderLiveGames({});
+            renderNewsSection([]);
         }
     }
 
@@ -545,7 +722,7 @@
             });
         }
 
-        initLiveGamesListener();
+        initFirebaseListeners();
     });
 </script>
 </body>
