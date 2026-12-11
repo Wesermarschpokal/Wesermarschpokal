@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokalsieger – Wesermarschpokal</title>
+    <style>
+        :root {
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --primary: #0284c7;
+            --primary-hover: #0369a1;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #cbd5e1;
+            --success-bg: #dcfce7;
+            --success-text: #166534;
+            --warning-bg: #fef9c3;
+            --warning-text: #854d0e;
+            --warning-border: #fde047;
+            --danger-bg: #fee2e2;
+            --danger-text: #991b1b;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 15px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+            position: relative;
+        }
+
+        /* Burger Menu Navigation */
+        .burger-menu-container {
+            position: absolute;
+            top: 45px;
+            left: 20px;
+            z-index: 100;
+        }
+
+        .burger-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            width: 28px;
+            height: 22px;
+        }
+
+        .burger-btn span {
+            display: block;
+            height: 3px;
+            width: 100%;
+            background-color: var(--primary);
+            border-radius: 2px;
+        }
+
+        .drawer-menu {
+            display: none;
+            position: absolute;
+            top: 40px;
+            left: 0;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            width: 248px;
+            padding: 8px 0;
+            z-index: 101;
+        }
+
+        .drawer-menu.active { display: block; }
+
+        .drawer-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            text-align: left;
+            padding: 10px 15px;
+            background: none;
+            border: none;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            cursor: pointer;
+            font-weight: 500;
+            text-decoration: none;
+            box-sizing: border-box;
+            font-family: inherit;
+        }
+
+        .drawer-btn:hover {
+            background-color: #f1f5f9;
+            color: var(--primary);
+        }
+
+        .drawer-group-toggle {
+            font-weight: 600;
+        }
+
+        .drawer-caret {
+            font-size: 0.75rem;
+            color: #64748b;
+            transition: transform 0.15s ease;
+        }
+
+        .drawer-group-toggle[aria-expanded="true"] .drawer-caret {
+            transform: rotate(180deg);
+        }
+
+        .drawer-submenu {
+            display: none;
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 4px 0;
+        }
+
+        .drawer-submenu.open {
+            display: block;
+        }
+
+        .drawer-sub-btn {
+            padding-left: 28px;
+            font-size: 0.86rem;
+        }
+
+        .header-print {
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .header-title h1 {
+            color: var(--primary);
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .header-title p {
+            margin: 2px 0 0 0;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+
+        .actions-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background-color: #64748b;
+        }
+
+        .btn-secondary:hover {
+            background-color: #475569;
+        }
+
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        .filter-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            align-items: center;
+        }
+
+        .filter-controls label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .filter-controls select {
+            padding: 7px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.88rem;
+            background: #ffffff;
+            color: var(--text-main);
+            min-width: 200px;
+        }
+
+        .status-box {
+            padding: 8px 12px;
+            border-radius: 6px;
+            margin-bottom: 14px;
+            font-size: 0.84rem;
+            display: none;
+        }
+
+        .status-box.info {
+            display: block;
+            background: #e0f2fe;
+            color: #075985;
+            border: 1px solid #7dd3fc;
+        }
+
+        .status-box.db-error {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--danger-bg);
+            color: var(--danger-text);
+            border: 1px solid #fca5a5;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .status-box.db-error:hover {
+            background: #fecaca;
+        }
+
+        /* Hinweisfenster (Modal) */
+        .error-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .error-modal-backdrop.active {
+            display: flex;
+        }
+
+        .error-modal {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            max-width: 540px;
+            width: 100%;
+            padding: 18px 20px;
+        }
+
+        .error-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .error-modal-header h3 {
+            margin: 0;
+            font-size: 1.05rem;
+            color: var(--danger-text);
+        }
+
+        .error-modal-close {
+            background: none;
+            border: none;
+            font-size: 1.25rem;
+            line-height: 1;
+            cursor: pointer;
+            color: var(--text-muted);
+            padding: 2px 6px;
+        }
+
+        .error-modal-close:hover {
+            color: var(--text-main);
+        }
+
+        .error-modal-body {
+            font-size: 0.88rem;
+            color: var(--text-main);
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px 12px;
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        .error-modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 14px;
+        }
+
+        /* Pokalsieger-Karten */
+        .winners-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .winner-card {
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: #ffffff;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .winner-season-bar {
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .winner-season-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .winner-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .winner-match-body {
+            padding: 14px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .match-teams {
+            font-size: 1rem;
+            color: var(--text-main);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .team-winner {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .team-loser {
+            font-weight: 400;
+            color: var(--text-main);
+        }
+
+        .vs-sep {
+            color: var(--text-muted);
+            font-size: 0.86rem;
+            font-weight: 600;
+        }
+
+        .match-scores {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+        }
+
+        .score-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 12px;
+            text-align: center;
+            min-width: 90px;
+        }
+
+        .score-label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .score-value {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 32px 16px;
+            color: var(--text-muted);
+            font-size: 0.92rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: #ffffff;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="burger-menu-container">
+        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen" aria-expanded="false">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="drawer-menu" id="drawerMenu">
+            <a href="index.html" class="drawer-btn">🏠 Start</a>
+
+            <button type="button" class="drawer-btn drawer-group-toggle" id="toggleSubmenuFormular" aria-expanded="false">
+                <span>📝 Spielformular</span>
+                <span class="drawer-caret">▼</span>
+            </button>
+            <div class="drawer-submenu" id="submenuFormular">
+                <a href="Spielformular.html" class="drawer-btn drawer-sub-btn">📄 Spielformular</a>
+            </div>
+
+            <a href="uebersicht_spiele.html" class="drawer-btn">📋 Spiele</a>
+
+            <button type="button" class="drawer-btn drawer-group-toggle" id="toggleSubmenuStatistik" aria-expanded="true">
+                <span>📊 Statistik</span>
+                <span class="drawer-caret">▼</span>
+            </button>
+            <div class="drawer-submenu open" id="submenuStatistik">
+                <a href="statistik.html" class="drawer-btn drawer-sub-btn">📈 Bilanzen</a>
+                <a href="Pokalsieger.html" class="drawer-btn drawer-sub-btn">🏆 Pokalsieger</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="header-print">
+        <div class="header-title">
+            <h1>Tischtennis Kreisverband Wesermarsch e.V.</h1>
+            <p>Pokalsieger der vergangenen Spielzeiten</p>
+        </div>
+    </div>
+
+    <div class="actions-bar">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnRefresh">🔄 Aktualisieren</button>
+    </div>
+
+    <div class="filter-controls">
+        <label for="klasseFilter">Spielklasse:</label>
+        <select id="klasseFilter">
+            <option value="">Alle Spielklassen</option>
+            <option value="Erwachsene">Erwachsene</option>
+            <option value="Jugend 19">Jugend 19</option>
+            <option value="Jugend 15">Jugend 15</option>
+        </select>
+    </div>
+
+    <div id="statusBox" class="status-box" role="button" tabindex="0"></div>
+
+    <div class="error-modal-backdrop" id="errorModalBackdrop" aria-hidden="true">
+        <div class="error-modal" role="dialog" aria-modal="true" aria-labelledby="errorModalTitle">
+            <div class="error-modal-header">
+                <h3 id="errorModalTitle">Datenbankfehler</h3>
+                <button type="button" class="error-modal-close" id="errorModalClose" title="Schließen">&times;</button>
+            </div>
+            <div class="error-modal-body" id="errorModalBody"></div>
+            <div class="error-modal-footer">
+                <button type="button" class="btn btn-sm" id="errorModalOk">Schließen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="winnersList" class="winners-list">
+        <div class="empty-state">Lade Pokalsieger aus dem Archiv...</div>
+    </div>
+</div>
+
+<script>
+    const GITHUB_USER = 'Wesermarschpokal';
+    const GITHUB_REPO = 'Wesermarschpokal';
+    const ARCHIV_PATH = 'archiv';
+
+    let allGames = [];
+    let lastErrorDescription = '';
+
+    function openErrorModal() {
+        if (!lastErrorDescription) return;
+        const backdrop = document.getElementById('errorModalBackdrop');
+        const body = document.getElementById('errorModalBody');
+        if (!backdrop || !body) return;
+        body.textContent = lastErrorDescription;
+        backdrop.classList.add('active');
+        backdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeErrorModal() {
+        const backdrop = document.getElementById('errorModalBackdrop');
+        if (!backdrop) return;
+        backdrop.classList.remove('active');
+        backdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    function setInfoStatus(message) {
+        lastErrorDescription = '';
+        const box = document.getElementById('statusBox');
+        if (!message) {
+            box.className = 'status-box';
+            box.textContent = '';
+            return;
+        }
+        box.className = 'status-box info';
+        box.textContent = message;
+    }
+
+    function setDbError(description) {
+        lastErrorDescription = description || 'Unbekannter Datenbankfehler beim Laden der Spielberichte.';
+        const box = document.getElementById('statusBox');
+        box.className = 'status-box db-error';
+        box.textContent = '⚠️ Datenbankfehler';
+    }
+
+    function parseDateParts(dateStr) {
+        const raw = String(dateStr || '').trim();
+        const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (isoMatch) {
+            return {
+                year: parseInt(isoMatch[1], 10),
+                month: parseInt(isoMatch[2], 10),
+                day: parseInt(isoMatch[3], 10)
+            };
+        }
+        const deMatch = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (deMatch) {
+            return {
+                year: parseInt(deMatch[3], 10),
+                month: parseInt(deMatch[2], 10),
+                day: parseInt(deMatch[1], 10)
+            };
+        }
+        return null;
+    }
+
+    // Pokal-Endspiele finden im Zeitraum Mai (5) bis Juli (7) statt.
+    // Ein Spiel im Mai/Juni/Juli 2025 gehört zur Saison 2024/2025;
+    // ein Spiel im Mai/Juni/Juli 2026 gehört zur Saison 2025/2026.
+    function isCupFinalWindowDate(dateStr) {
+        const parts = parseDateParts(dateStr);
+        if (!parts) return false;
+        return parts.month >= 5 && parts.month <= 7;
+    }
+
+    function getCupSeasonFromDateStr(dateStr) {
+        const parts = parseDateParts(dateStr);
+        if (!parts || parts.month < 5 || parts.month > 7) return '';
+        const startYear = parts.year - 1;
+        return `${startYear}/${parts.year}`;
+    }
+
+    function getSeasonStartYear(seasonStr) {
+        const match = String(seasonStr || '').match(/^(\d{4})\/\d{4}$/);
+        return match ? parseInt(match[1], 10) : -1;
+    }
+
+    function getMatchDateSortValue(game) {
+        const parts = parseDateParts(game?.datum);
+        if (!parts) return null;
+
+        let hours = 0;
+        let minutes = 0;
+        const rawTime = String(game?.uhrzeit || '').trim();
+        const timeMatch = rawTime.match(/^(\d{1,2}):(\d{2})$/);
+        if (timeMatch) {
+            hours = parseInt(timeMatch[1], 10) || 0;
+            minutes = parseInt(timeMatch[2], 10) || 0;
+        }
+
+        const dt = new Date(parts.year, parts.month - 1, parts.day, hours, minutes, 0, 0);
+        return isNaN(dt.getTime()) ? null : dt.getTime();
+    }
+
+    function formatGermanDate(dateStr) {
+        const parts = parseDateParts(dateStr);
+        if (!parts) return dateStr || '–';
+        const dd = String(parts.day).padStart(2, '0');
+        const mm = String(parts.month).padStart(2, '0');
+        return `${dd}.${mm}.${parts.year}`;
+    }
+
+    function parseScorePair(scoreText) {
+        const match = String(scoreText || '').trim().match(/^(\d+)\s*:\s*(\d+)$/);
+        if (!match) return null;
+        return {
+            a: parseInt(match[1], 10),
+            b: parseInt(match[2], 10)
+        };
+    }
+
+    function determineWinnerSide(game) {
+        const points = parseScorePair(game?.punkte);
+        if (points && points.a !== points.b) {
+            return points.a > points.b ? 'A' : 'B';
+        }
+        const sets = parseScorePair(game?.saetze);
+        if (sets && sets.a !== sets.b) {
+            return sets.a > sets.b ? 'A' : 'B';
+        }
+        return null;
+    }
+
+    function getArchiveDownloadUrl(file) {
+        if (file && typeof file.download_url === 'string' && file.download_url.trim()) {
+            return file.download_url.trim();
+        }
+        const safeName = encodeURIComponent(file?.name || '');
+        return `https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/main/${ARCHIV_PATH}/${safeName}`;
+    }
+
+    async function loadGamesFromGitHub() {
+        setInfoStatus('Pokal-Spielberichte werden aus dem Archiv geladen...');
+        const listEl = document.getElementById('winnersList');
+        listEl.innerHTML = '<div class="empty-state">Lade Pokalsieger...</div>';
+
+        try {
+            const dirUrl = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/${ARCHIV_PATH}`;
+            const dirRes = await fetch(dirUrl, { cache: 'no-store' });
+
+            if (dirRes.status === 404) {
+                allGames = [];
+                setInfoStatus('');
+                renderPokalsieger();
+                return;
+            }
+
+            if (!dirRes.ok) {
+                throw new Error(`Archiv-Verzeichnis konnte nicht geladen werden (HTTP ${dirRes.status}).`);
+            }
+
+            const files = await dirRes.json();
+            const jsonFiles = Array.isArray(files)
+                ? files.filter(f => f && f.type === 'file' && String(f.name || '').toLowerCase().endsWith('.json'))
+                : [];
+
+            const fileErrors = [];
+
+            const loaded = await Promise.all(jsonFiles.map(async (file) => {
+                const fileName = file?.name || 'unbekannte_datei.json';
+                const downloadUrl = getArchiveDownloadUrl(file);
+                try {
+                    const res = await fetch(downloadUrl, { cache: 'no-store' });
+                    if (!res.ok) {
+                        const reason = `Download fehlgeschlagen (HTTP ${res.status})`;
+                        console.error(`[Archiv] ${fileName}: ${reason} (${downloadUrl})`);
+                        fileErrors.push(`${fileName}: ${reason}`);
+                        return null;
+                    }
+
+                    const rawText = await res.text();
+                    if (!rawText || !rawText.trim()) {
+                        const reason = 'Datei ist leer';
+                        console.error(`[Archiv] ${fileName}: ${reason}`);
+                        fileErrors.push(`${fileName}: ${reason}`);
+                        return null;
+                    }
+
+                    let parsed;
+                    try {
+                        parsed = JSON.parse(rawText);
+                    } catch (parseErr) {
+                        const reason = `Ungültiges JSON (${parseErr.message})`;
+                        console.error(`[Archiv] ${fileName}: ${reason}`);
+                        fileErrors.push(`${fileName}: ${reason}`);
+                        return null;
+                    }
+
+                    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                        const reason = 'JSON-Inhalt ist kein gültiges Spielbericht-Objekt';
+                        console.error(`[Archiv] ${fileName}: ${reason}`);
+                        fileErrors.push(`${fileName}: ${reason}`);
+                        return null;
+                    }
+
+                    return {
+                        ...parsed,
+                        _fileName: fileName
+                    };
+                } catch (err) {
+                    const reason = `Netzwerk-/Ladefehler (${err.message || err})`;
+                    console.error(`[Archiv] ${fileName}: ${reason}`, err);
+                    fileErrors.push(`${fileName}: ${reason}`);
+                    return null;
+                }
+            }));
+
+            allGames = loaded.filter(Boolean);
+
+            if (fileErrors.length > 0) {
+                setDbError(
+                    `${fileErrors.length} Spielbericht${fileErrors.length === 1 ? '' : 'e'} im Archiv konnte${fileErrors.length === 1 ? '' : 'n'} nicht geladen werden:\n\n` +
+                    fileErrors.join('\n')
+                );
+            } else {
+                setInfoStatus('');
+            }
+
+            renderPokalsieger();
+        } catch (err) {
+            console.error(err);
+            setDbError(`Fehler beim Laden der Spielberichte:\n${err.message || err}`);
+            listEl.innerHTML = '<div class="empty-state">Keine Daten verfügbar.</div>';
+        }
+    }
+
+    function isLaterGame(candidate, currentBest) {
+        if (!currentBest) return true;
+        const tCand = getMatchDateSortValue(candidate);
+        const tBest = getMatchDateSortValue(currentBest);
+        if (tCand !== null && tBest !== null && tCand !== tBest) {
+            return tCand > tBest;
+        }
+        return (candidate.timestamp || 0) >= (currentBest.timestamp || 0);
+    }
+
+    function renderPokalsieger() {
+        const listEl = document.getElementById('winnersList');
+        const selectedKlasse = document.getElementById('klasseFilter').value;
+
+        // Pro Saison (und Spielklasse, falls gefiltert) das jeweils letzte Spiel zwischen Mai und Juli ermitteln
+        const latestBySeason = new Map();
+
+        allGames.forEach(game => {
+            if (!isCupFinalWindowDate(game?.datum)) return;
+            if (selectedKlasse && (game?.spielklasse || '') !== selectedKlasse) return;
+
+            const season = getCupSeasonFromDateStr(game?.datum);
+            if (!season) return;
+
+            const existing = latestBySeason.get(season);
+            if (isLaterGame(game, existing)) {
+                latestBySeason.set(season, game);
+            }
+        });
+
+        const seasonsSortedDesc = [...latestBySeason.keys()]
+            .sort((a, b) => getSeasonStartYear(b) - getSeasonStartYear(a));
+
+        if (seasonsSortedDesc.length === 0) {
+            listEl.innerHTML = '<div class="empty-state">Für diese Auswahl wurden keine Pokal-Endspiele (Mai bis Juli) im Archiv gefunden.</div>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+
+        seasonsSortedDesc.forEach(season => {
+            const game = latestBySeason.get(season);
+            const heimName = game.heimName || '–';
+            const gastName = game.gastName || '–';
+            const winnerSide = determineWinnerSide(game);
+
+            const card = document.createElement('article');
+            card.className = 'winner-card';
+
+            const seasonBar = document.createElement('div');
+            seasonBar.className = 'winner-season-bar';
+
+            const seasonTitle = document.createElement('div');
+            seasonTitle.className = 'winner-season-title';
+            seasonTitle.textContent = `Saison ${season}`;
+
+            const metaBox = document.createElement('div');
+            metaBox.className = 'winner-meta';
+
+            const klasseBadge = document.createElement('span');
+            klasseBadge.className = 'badge';
+            klasseBadge.textContent = game.spielklasse || '–';
+
+            const dateSpan = document.createElement('span');
+            dateSpan.textContent = formatGermanDate(game.datum);
+
+            metaBox.append(klasseBadge, dateSpan);
+            seasonBar.append(seasonTitle, metaBox);
+
+            const matchBody = document.createElement('div');
+            matchBody.className = 'winner-match-body';
+
+            const teamsDiv = document.createElement('div');
+            teamsDiv.className = 'match-teams';
+
+            const heimSpan = document.createElement('span');
+            heimSpan.className = winnerSide === 'A' ? 'team-winner' : 'team-loser';
+            heimSpan.textContent = heimName;
+
+            const vsSpan = document.createElement('span');
+            vsSpan.className = 'vs-sep';
+            vsSpan.textContent = 'vs.';
+
+            const gastSpan = document.createElement('span');
+            gastSpan.className = winnerSide === 'B' ? 'team-winner' : 'team-loser';
+            gastSpan.textContent = gastName;
+
+            teamsDiv.append(heimSpan, vsSpan, gastSpan);
+
+            const scoresDiv = document.createElement('div');
+            scoresDiv.className = 'match-scores';
+
+            const setsBox = document.createElement('div');
+            setsBox.className = 'score-box';
+            setsBox.innerHTML = `<span class="score-label">Sätze</span><span class="score-value">${game.saetze || '0 : 0'}</span>`;
+
+            const pointsBox = document.createElement('div');
+            pointsBox.className = 'score-box';
+            pointsBox.innerHTML = `<span class="score-label">Punkte</span><span class="score-value">${game.punkte || '0 : 0'}</span>`;
+
+            scoresDiv.append(setsBox, pointsBox);
+            matchBody.append(teamsDiv, scoresDiv);
+
+            card.append(seasonBar, matchBody);
+            listEl.appendChild(card);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const burgerBtn = document.getElementById('burgerBtn');
+        const drawerMenu = document.getElementById('drawerMenu');
+        if (burgerBtn && drawerMenu) {
+            function setSubmenuOpen(toggleBtn, submenuEl, open) {
+                if (!toggleBtn || !submenuEl) return;
+                toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                submenuEl.classList.toggle('open', open);
+            }
+
+            function closeDrawer() {
+                drawerMenu.classList.remove('active');
+                burgerBtn.setAttribute('aria-expanded', 'false');
+            }
+
+            burgerBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = drawerMenu.classList.toggle('active');
+                burgerBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!drawerMenu.contains(e.target) && !burgerBtn.contains(e.target)) {
+                    closeDrawer();
+                }
+            });
+
+            const toggleFormular = document.getElementById('toggleSubmenuFormular');
+            const submenuFormular = document.getElementById('submenuFormular');
+            if (toggleFormular && submenuFormular) {
+                toggleFormular.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const currentlyOpen = submenuFormular.classList.contains('open');
+                    setSubmenuOpen(toggleFormular, submenuFormular, !currentlyOpen);
+                });
+            }
+
+            const toggleStatistik = document.getElementById('toggleSubmenuStatistik');
+            const submenuStatistik = document.getElementById('submenuStatistik');
+            if (toggleStatistik && submenuStatistik) {
+                toggleStatistik.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const currentlyOpen = submenuStatistik.classList.contains('open');
+                    setSubmenuOpen(toggleStatistik, submenuStatistik, !currentlyOpen);
+                });
+            }
+        }
+
+        const statusBox = document.getElementById('statusBox');
+        if (statusBox) {
+            statusBox.addEventListener('click', () => {
+                if (statusBox.classList.contains('db-error')) {
+                    openErrorModal();
+                }
+            });
+            statusBox.addEventListener('keydown', (e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && statusBox.classList.contains('db-error')) {
+                    e.preventDefault();
+                    openErrorModal();
+                }
+            });
+        }
+
+        const modalBackdrop = document.getElementById('errorModalBackdrop');
+        document.getElementById('errorModalClose')?.addEventListener('click', closeErrorModal);
+        document.getElementById('errorModalOk')?.addEventListener('click', closeErrorModal);
+        modalBackdrop?.addEventListener('click', (e) => {
+            if (e.target === modalBackdrop) closeErrorModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeErrorModal();
+        });
+
+        document.getElementById('btnRefresh').addEventListener('click', loadGamesFromGitHub);
+        document.getElementById('klasseFilter').addEventListener('change', renderPokalsieger);
+
+        loadGamesFromGitHub();
+    });
+</script>
+</body>
+</html>
