@@ -48,20 +48,22 @@
         }
 
         .burger-btn {
-            background: none;
-            border: none;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
             cursor: pointer;
-            padding: 5px;
+            padding: 7px 6px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            width: 28px;
-            height: 22px;
+            width: 38px;
+            height: 34px;
+            box-sizing: border-box;
         }
 
         .burger-btn span {
             display: block;
-            height: 3px;
+            height: 2.5px;
             width: 100%;
             background-color: var(--primary);
             border-radius: 2px;
@@ -70,21 +72,23 @@
         .drawer-menu {
             display: none;
             position: absolute;
-            top: 35px;
+            top: 42px;
             left: 0;
             background: white;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-            width: 240px;
-            padding: 10px 0;
+            width: 248px;
+            padding: 8px 0;
             z-index: 101;
         }
 
         .drawer-menu.active { display: block; }
 
         .drawer-btn {
-            display: block;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             width: 100%;
             text-align: left;
             padding: 10px 15px;
@@ -96,11 +100,48 @@
             font-weight: 500;
             text-decoration: none;
             box-sizing: border-box;
+            font-family: inherit;
         }
 
         .drawer-btn:hover {
             background-color: #f1f5f9;
             color: var(--primary);
+        }
+
+        .drawer-btn.danger:hover {
+            background-color: #fee2e2;
+            color: #ef4444;
+        }
+
+        .drawer-group-toggle {
+            font-weight: 600;
+        }
+
+        .drawer-caret {
+            font-size: 0.75rem;
+            color: #64748b;
+            transition: transform 0.15s ease;
+        }
+
+        .drawer-group-toggle[aria-expanded="true"] .drawer-caret {
+            transform: rotate(180deg);
+        }
+
+        .drawer-submenu {
+            display: none;
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 4px 0;
+        }
+
+        .drawer-submenu.open {
+            display: block;
+        }
+
+        .drawer-sub-btn {
+            padding-left: 28px;
+            font-size: 0.86rem;
         }
 
         .header-print {
@@ -382,15 +423,34 @@
 <body>
 <div class="container">
     <div class="burger-menu-container">
-        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen">
+        <button type="button" class="burger-btn" id="burgerBtn" title="Menü öffnen" aria-expanded="false">
             <span></span>
             <span></span>
             <span></span>
         </button>
         <div class="drawer-menu" id="drawerMenu">
-            <a href="Spielformular.html" class="drawer-btn">📝 Spielformular</a>
-            <a href="uebersicht_spiele.html" class="drawer-btn">📋 Übersicht Spiele</a>
-            <a href="statistik.html" class="drawer-btn">📊 Statistik</a>
+            <a href="index.html" class="drawer-btn">🏠 Start</a>
+
+            <button type="button" class="drawer-btn drawer-group-toggle" id="toggleSubmenuFormular" aria-expanded="false">
+                <span>📝 Spielformular</span>
+                <span class="drawer-caret">▼</span>
+            </button>
+            <div class="drawer-submenu" id="submenuFormular">
+                <a href="Spielformular.html" class="drawer-btn drawer-sub-btn">📄 Spielformular</a>
+                <button type="button" class="drawer-btn drawer-sub-btn" id="btnAdminLogin">🔒 Admin</button>
+                <button type="button" class="drawer-btn drawer-sub-btn danger" id="btnResetGame">🔄 Spiel zurücksetzen</button>
+            </div>
+
+            <a href="uebersicht_spiele.html" class="drawer-btn">📋 Spiele</a>
+
+            <button type="button" class="drawer-btn drawer-group-toggle" id="toggleSubmenuStatistik" aria-expanded="false">
+                <span>📊 Statistik</span>
+                <span class="drawer-caret">▼</span>
+            </button>
+            <div class="drawer-submenu" id="submenuStatistik">
+                <a href="statistik.html" class="drawer-btn drawer-sub-btn">📈 Bilanzen</a>
+                <a href="Pokalsieger.html" class="drawer-btn drawer-sub-btn">🏆 Pokalsieger</a>
+            </div>
         </div>
     </div>
 
@@ -439,10 +499,73 @@
         measurementId: "G-1X2V94NWB9"
     };
 
+    const DRAFT_STORAGE_KEY = 'wesermarsch_pokal_draft_state';
     const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
     const expandedRoomIds = new Set();
     let latestRoomsMap = {};
     let latestNewsList = [];
+
+    function initBurgerMenu() {
+        const burgerBtn = document.getElementById('burgerBtn');
+        const drawerMenu = document.getElementById('drawerMenu');
+        if (!burgerBtn || !drawerMenu) return;
+
+        function setSubmenuOpen(toggleBtn, submenuEl, open) {
+            if (!toggleBtn || !submenuEl) return;
+            toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            submenuEl.classList.toggle('open', open);
+        }
+
+        function closeDrawer() {
+            drawerMenu.classList.remove('active');
+            burgerBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        burgerBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = drawerMenu.classList.toggle('active');
+            burgerBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!drawerMenu.contains(e.target) && !burgerBtn.contains(e.target)) {
+                closeDrawer();
+            }
+        });
+
+        const toggleFormular = document.getElementById('toggleSubmenuFormular');
+        const submenuFormular = document.getElementById('submenuFormular');
+        if (toggleFormular && submenuFormular) {
+            toggleFormular.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const currentlyOpen = submenuFormular.classList.contains('open');
+                setSubmenuOpen(toggleFormular, submenuFormular, !currentlyOpen);
+            });
+        }
+
+        const toggleStatistik = document.getElementById('toggleSubmenuStatistik');
+        const submenuStatistik = document.getElementById('submenuStatistik');
+        if (toggleStatistik && submenuStatistik) {
+            toggleStatistik.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const currentlyOpen = submenuStatistik.classList.contains('open');
+                setSubmenuOpen(toggleStatistik, submenuStatistik, !currentlyOpen);
+            });
+        }
+
+        document.getElementById('btnAdminLogin')?.addEventListener('click', () => {
+            closeDrawer();
+            window.location.href = 'Spielformular.html';
+        });
+
+        document.getElementById('btnResetGame')?.addEventListener('click', () => {
+            closeDrawer();
+            if (confirm('Spiel zurücksetzen? Alle gespeicherten Eingaben werden gelöscht.')) {
+                localStorage.removeItem(DRAFT_STORAGE_KEY);
+                alert('Spiel wurde zurückgesetzt.');
+            }
+        });
+    }
 
     function formatGermanDate(dateStr) {
         const match = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -708,20 +831,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const burgerBtn = document.getElementById('burgerBtn');
-        const drawerMenu = document.getElementById('drawerMenu');
-        if (burgerBtn && drawerMenu) {
-            burgerBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                drawerMenu.classList.toggle('active');
-            });
-            document.addEventListener('click', (e) => {
-                if (!drawerMenu.contains(e.target) && !burgerBtn.contains(e.target)) {
-                    drawerMenu.classList.remove('active');
-                }
-            });
-        }
-
+        initBurgerMenu();
         initFirebaseListeners();
     });
 </script>
