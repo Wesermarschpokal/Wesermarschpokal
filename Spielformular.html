@@ -295,10 +295,25 @@
             appearance: checkbox;
         }
 
-        .manual-player-input {
+        .manual-player-row {
+            display: flex;
+            gap: 8px;
             margin-top: 6px;
+            align-items: center;
+        }
+
+        .manual-player-input {
+            flex: 1;
             background-color: #fefce8;
             border-color: #eab308;
+        }
+
+        .manual-qttr-input {
+            width: 110px !important;
+            flex-shrink: 0;
+            background-color: #fefce8;
+            border-color: #eab308;
+            text-align: center;
         }
 
         .no-show-row {
@@ -1127,7 +1142,7 @@
                     </div>
                     <div class="form-group">
                         <label>Vorgabepunkte</label>
-                        <input type="number" id="fixedVorgabeValue" value="1" min="1" max="20" step="1">
+                        <input type="number" id="fixedVorgabeValue" value="0" min="0" max="20" step="1">
                     </div>
                 </div>
             </div>
@@ -1148,17 +1163,26 @@
                     <div class="form-group">
                         <label>Spieler A</label>
                         <select id="spielerA_A"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_A" class="manual-player-input" placeholder="Spieler A manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerA_A" style="display: none;">
+                            <input type="text" id="manual_spielerA_A" class="manual-player-input" placeholder="Spieler A manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerA_A" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Spieler B</label>
                         <select id="spielerA_B"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_B" class="manual-player-input" placeholder="Spieler B manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerA_B" style="display: none;">
+                            <input type="text" id="manual_spielerA_B" class="manual-player-input" placeholder="Spieler B manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerA_B" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Spieler C</label>
                         <select id="spielerA_C"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerA_C" class="manual-player-input" placeholder="Spieler C manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerA_C" style="display: none;">
+                            <input type="text" id="manual_spielerA_C" class="manual-player-input" placeholder="Spieler C manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerA_C" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Nur Doppel für:</label>
@@ -1166,7 +1190,10 @@
                             <select id="spielerA_D1"><option value="">Keiner (optional)</option></select>
                             <select id="doppelLetterA1"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select>
                         </div>
-                        <input type="text" id="manual_spielerA_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerA_D1" style="display: none;">
+                            <input type="text" id="manual_spielerA_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerA_D1" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Nur Doppel für:</label>
@@ -1174,7 +1201,10 @@
                             <select id="spielerA_D2"><option value="">Keiner (optional)</option></select>
                             <select id="doppelLetterA2"><option value="B">B</option><option value="A">A</option><option value="C">C</option></select>
                         </div>
-                        <input type="text" id="manual_spielerA_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerA_D2" style="display: none;">
+                            <input type="text" id="manual_spielerA_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerA_D2" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                 </div>
 
@@ -1193,17 +1223,26 @@
                     <div class="form-group">
                         <label>Spieler X</label>
                         <select id="spielerB_A"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_A" class="manual-player-input" placeholder="Spieler X manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerB_A" style="display: none;">
+                            <input type="text" id="manual_spielerB_A" class="manual-player-input" placeholder="Spieler X manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerB_A" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Spieler Y</label>
                         <select id="spielerB_B"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_B" class="manual-player-input" placeholder="Spieler Y manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerB_B" style="display: none;">
+                            <input type="text" id="manual_spielerB_B" class="manual-player-input" placeholder="Spieler Y manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerB_B" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Spieler Z</label>
                         <select id="spielerB_C"><option value="">Bitte wählen</option></select>
-                        <input type="text" id="manual_spielerB_C" class="manual-player-input" placeholder="Spieler Z manuell (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerB_C" style="display: none;">
+                            <input type="text" id="manual_spielerB_C" class="manual-player-input" placeholder="Spieler Z manuell (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerB_C" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Nur Doppel für:</label>
@@ -1211,7 +1250,10 @@
                             <select id="spielerB_D1"><option value="">Keiner (optional)</option></select>
                             <select id="doppelLetterB1"><option value="X">X</option><option value="Y">Y</option><option value="Z">Z</option></select>
                         </div>
-                        <input type="text" id="manual_spielerB_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerB_D1" style="display: none;">
+                            <input type="text" id="manual_spielerB_D1" class="manual-player-input" placeholder="Ersatzspieler Doppel 1 (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerB_D1" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Nur Doppel für:</label>
@@ -1219,7 +1261,10 @@
                             <select id="spielerB_D2"><option value="">Keiner (optional)</option></select>
                             <select id="doppelLetterB2"><option value="Y">Y</option><option value="X">X</option><option value="Z">Z</option></select>
                         </div>
-                        <input type="text" id="manual_spielerB_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)" style="display: none;">
+                        <div class="manual-player-row" id="manual_row_spielerB_D2" style="display: none;">
+                            <input type="text" id="manual_spielerB_D2" class="manual-player-input" placeholder="Ersatzspieler Doppel 2 (Nachname, Vorname)">
+                            <input type="number" id="manual_qttr_spielerB_D2" class="manual-qttr-input" placeholder="QTTR" min="0" max="3000" step="1" style="display: none;">
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1460,6 +1505,11 @@
     const MANUAL_PLAYER_OPTION = '__MANUAL_PLAYER__';
     const DRAFT_STORAGE_KEY = 'wesermarsch_pokal_draft_state';
     const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+
+    const PLAYER_SELECT_IDS = [
+        'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2',
+        'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'
+    ];
 
     // Firebase Realtime Database Konfiguration (wesermarschpokal-life)
     const FIREBASE_CONFIG = {
@@ -2183,9 +2233,11 @@
                 'heimName', 'gastName',
                 'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2',
                 'manual_spielerA_A', 'manual_spielerA_B', 'manual_spielerA_C', 'manual_spielerA_D1', 'manual_spielerA_D2',
+                'manual_qttr_spielerA_A', 'manual_qttr_spielerA_B', 'manual_qttr_spielerA_C', 'manual_qttr_spielerA_D1', 'manual_qttr_spielerA_D2',
                 'doppelLetterA1', 'doppelLetterA2',
                 'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2',
                 'manual_spielerB_A', 'manual_spielerB_B', 'manual_spielerB_C', 'manual_spielerB_D1', 'manual_spielerB_D2',
+                'manual_qttr_spielerB_A', 'manual_qttr_spielerB_B', 'manual_qttr_spielerB_C', 'manual_qttr_spielerB_D1', 'manual_qttr_spielerB_D2',
                 'doppelLetterB1', 'doppelLetterB2',
                 'spielende'
             ];
@@ -2286,11 +2338,7 @@
             updateNoShowButtonsUI();
             updatePlayerDropdowns();
 
-            const playerSelectIds = [
-                'spielerA_A', 'spielerA_B', 'spielerA_C', 'spielerA_D1', 'spielerA_D2',
-                'spielerB_A', 'spielerB_B', 'spielerB_C', 'spielerB_D1', 'spielerB_D2'
-            ];
-            playerSelectIds.forEach(id => {
+            PLAYER_SELECT_IDS.forEach(id => {
                 const sel = document.getElementById(id);
                 if (sel && fields[id] !== undefined) {
                     if ([...sel.options].some(o => o.value === fields[id])) {
@@ -2300,6 +2348,10 @@
                     const manualEl = document.getElementById(`manual_${id}`);
                     if (manualEl && fields[`manual_${id}`] !== undefined) {
                         manualEl.value = fields[`manual_${id}`];
+                    }
+                    const qttrEl = document.getElementById(`manual_qttr_${id}`);
+                    if (qttrEl && fields[`manual_qttr_${id}`] !== undefined) {
+                        qttrEl.value = fields[`manual_qttr_${id}`];
                     }
                 }
             });
@@ -2542,9 +2594,13 @@
         updateLiveButtonUI();
         localStorage.removeItem(DRAFT_STORAGE_KEY);
         document.getElementById('pokalForm').reset();
-        document.querySelectorAll('.manual-player-input').forEach(input => {
+        const fvEl = document.getElementById('fixedVorgabeValue');
+        if (fvEl) fvEl.value = '0';
+        document.querySelectorAll('.manual-player-row').forEach(row => {
+            row.style.display = 'none';
+        });
+        document.querySelectorAll('.manual-player-input, .manual-qttr-input').forEach(input => {
             input.value = '';
-            input.style.display = 'none';
         });
         clearCanvas('sigCanvasA');
         clearCanvas('sigCanvasB');
@@ -2871,6 +2927,9 @@
         if (manualCard) {
             manualCard.style.display = qttrVorgabeActive ? 'none' : 'block';
         }
+        PLAYER_SELECT_IDS.forEach(selectId => {
+            toggleManualInput(selectId);
+        });
     }
 
     function saveSettings() {
@@ -2941,50 +3000,85 @@
         return sel.value.trim();
     }
 
+    function getManualPlayerQttr(selectId) {
+        if (!qttrVorgabeActive) return 0;
+        const sel = document.getElementById(selectId);
+        const qttrInput = document.getElementById(`manual_qttr_${selectId}`);
+        if (!sel || sel.value !== MANUAL_PLAYER_OPTION || !qttrInput) return 0;
+        const parsed = parseInt(qttrInput.value, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    }
+
     function toggleManualInput(selectId) {
         const sel = document.getElementById(selectId);
+        const manualRow = document.getElementById(`manual_row_${selectId}`);
         const manualInput = document.getElementById(`manual_${selectId}`);
-        if (!sel || !manualInput) return;
+        const manualQttrInput = document.getElementById(`manual_qttr_${selectId}`);
+        if (!sel || !manualRow || !manualInput) return;
 
         if (sel.disabled) {
-            manualInput.style.display = 'none';
+            manualRow.style.display = 'none';
             manualInput.value = '';
+            if (manualQttrInput) {
+                manualQttrInput.value = '';
+                manualQttrInput.style.display = 'none';
+            }
             return;
         }
 
         if (sel.value === MANUAL_PLAYER_OPTION) {
-            manualInput.style.display = 'block';
+            manualRow.style.display = 'flex';
+            if (manualQttrInput) {
+                if (qttrVorgabeActive) {
+                    manualQttrInput.style.display = 'block';
+                } else {
+                    manualQttrInput.style.display = 'none';
+                    manualQttrInput.value = '';
+                }
+            }
         } else {
-            manualInput.style.display = 'none';
+            manualRow.style.display = 'none';
             manualInput.value = '';
+            if (manualQttrInput) {
+                manualQttrInput.value = '';
+                manualQttrInput.style.display = 'none';
+            }
         }
     }
 
-    function getPlayerName(team, letter, isDouble = false) {
+    function getPlayerSlotInfo(team, letter, isDouble = false) {
         if (team === 'A' && isHeimNotPresent()) {
-            return HEIM_NICHT_ANGETRETEN_TEXT;
+            return { name: HEIM_NICHT_ANGETRETEN_TEXT, manualQttr: 0 };
         }
         if (team === 'B' && isGastNotPresent()) {
-            return GAST_NICHT_ANGETRETEN_TEXT;
+            return { name: GAST_NICHT_ANGETRETEN_TEXT, manualQttr: 0 };
         }
 
         if (isDouble) {
             if (team === 'A') {
                 const sub1 = getEffectivePlayerValue('spielerA_D1');
                 const let1 = document.getElementById('doppelLetterA1').value;
-                if (sub1 && letter === let1) return sub1;
+                if (sub1 && letter === let1) {
+                    return { name: sub1, manualQttr: getManualPlayerQttr('spielerA_D1') };
+                }
 
                 const sub2 = getEffectivePlayerValue('spielerA_D2');
                 const let2 = document.getElementById('doppelLetterA2').value;
-                if (sub2 && letter === let2) return sub2;
+                if (sub2 && letter === let2) {
+                    return { name: sub2, manualQttr: getManualPlayerQttr('spielerA_D2') };
+                }
             } else if (team === 'B') {
                 const sub1 = getEffectivePlayerValue('spielerB_D1');
                 const let1 = document.getElementById('doppelLetterB1').value;
-                if (sub1 && letter === let1) return sub1;
+                if (sub1 && letter === let1) {
+                    return { name: sub1, manualQttr: getManualPlayerQttr('spielerB_D1') };
+                }
 
                 const sub2 = getEffectivePlayerValue('spielerB_D2');
                 const let2 = document.getElementById('doppelLetterB2').value;
-                if (sub2 && letter === let2) return sub2;
+                if (sub2 && letter === let2) {
+                    return { name: sub2, manualQttr: getManualPlayerQttr('spielerB_D2') };
+                }
             }
         }
 
@@ -2996,7 +3090,7 @@
         if (inputId) {
             const val = getEffectivePlayerValue(inputId);
             if (val !== '') {
-                return val;
+                return { name: val, manualQttr: getManualPlayerQttr(inputId) };
             }
         }
 
@@ -3004,14 +3098,21 @@
             'A': 'Spieler A', 'B': 'Spieler B', 'C': 'Spieler C',
             'X': 'Spieler X', 'Y': 'Spieler Y', 'Z': 'Spieler Z'
         };
-        return defaultNames[letter] || `Spieler ${letter}`;
+        return { name: defaultNames[letter] || `Spieler ${letter}`, manualQttr: 0 };
+    }
+
+    function getPlayerName(team, letter, isDouble = false) {
+        return getPlayerSlotInfo(team, letter, isDouble).name;
     }
 
     function getPlayerQttr(team, letter, isDouble = false) {
         if (team === 'A' && isHeimNotPresent()) return 0;
         if (team === 'B' && isGastNotPresent()) return 0;
 
-        let playerName = getPlayerName(team, letter, isDouble);
+        const info = getPlayerSlotInfo(team, letter, isDouble);
+        if (info.manualQttr > 0) return info.manualQttr;
+
+        const playerName = info.name;
         if (!playerName) return 0;
 
         const rosterJson = localStorage.getItem('wesermarsch_pokal_roster');
@@ -3040,8 +3141,8 @@
     }
 
     function formatSatzInput(val) {
-        if (!val) return '';
-        const str = val.trim();
+        if (val === undefined || val === null) return '';
+        const str = String(val).trim();
         if (!str) return '';
 
         if (str.includes(':')) {
@@ -3056,6 +3157,13 @@
             return str;
         }
 
+        if (str === '0') {
+            return '11:0';
+        }
+        if (str === '-0') {
+            return '0:11';
+        }
+
         const num = parseInt(str, 10);
         if (num > 0) {
             const loserPts = num;
@@ -3066,7 +3174,7 @@
             const winnerPts = loserPts >= 10 ? loserPts + 2 : 11;
             return `${loserPts}:${winnerPts}`;
         }
-        return '0:0';
+        return '11:0';
     }
 
     function getFilteredOptions(choices, selectedVal, excludedVal) {
@@ -3146,7 +3254,7 @@
         const fTeamEl = document.getElementById('fixedVorgabeTeam');
         const fValEl = document.getElementById('fixedVorgabeValue');
         const fixedTeam = fTeamEl ? fTeamEl.value : 'Keine';
-        const fixedVal = fValEl ? (parseInt(fValEl.value, 10) || 1) : 1;
+        const fixedVal = fValEl ? (parseInt(fValEl.value, 10) || 0) : 0;
 
         matchesDef.forEach((m, idx) => {
             let nameA = '', nameB = '';
@@ -3227,8 +3335,8 @@
                     }
                 }
             } else {
-                if (fixedTeam === 'Heim') recipientText = `Heim (+${fixedVal})`;
-                else if (fixedTeam === 'Gast') recipientText = `Gast (+${fixedVal})`;
+                if (fixedTeam === 'Heim' && fixedVal > 0) recipientText = `Heim (+${fixedVal})`;
+                else if (fixedTeam === 'Gast' && fixedVal > 0) recipientText = `Gast (+${fixedVal})`;
 
                 if (m.type === 'einzel') {
                     nameA = pASingle[m.keyA];
@@ -3337,8 +3445,8 @@
     }
 
     function parseSatzScore(str) {
-        if (!str) return null;
-        const trimmed = str.trim();
+        if (str === undefined || str === null) return null;
+        const trimmed = String(str).trim();
         if (!trimmed) return null;
 
         if (trimmed.includes(':')) {
@@ -4130,6 +4238,14 @@
         });
 
         document.querySelectorAll('.manual-player-input').forEach(input => {
+            input.addEventListener('input', () => {
+                renderMatchTable();
+                saveDraftToLocalStorage();
+                scheduleLiveSync();
+            });
+        });
+
+        document.querySelectorAll('.manual-qttr-input').forEach(input => {
             input.addEventListener('input', () => {
                 renderMatchTable();
                 saveDraftToLocalStorage();
