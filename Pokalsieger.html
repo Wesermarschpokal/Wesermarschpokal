@@ -502,8 +502,7 @@
     <div class="filter-controls">
         <label for="klasseFilter">Spielklasse:</label>
         <select id="klasseFilter">
-            <option value="">Alle Spielklassen</option>
-            <option value="Erwachsene">Erwachsene</option>
+            <option value="Erwachsene" selected>Erwachsene</option>
             <option value="Jugend 19">Jugend 19</option>
             <option value="Jugend 15">Jugend 15</option>
         </select>
@@ -778,34 +777,44 @@
         const listEl = document.getElementById('winnersList');
         const selectedKlasse = document.getElementById('klasseFilter').value;
 
-        // Pro Saison (und Spielklasse, falls gefiltert) das jeweils letzte Spiel zwischen Mai und Juli ermitteln
-        const latestBySeason = new Map();
+        // Pro Saison und Spielklasse genau das eine Spiel zwischen Mai und Juli ermitteln,
+        // das vom Spieldatum und der Spielzeit (Uhrzeit) her am spätesten gespielt wurde.
+        const latestBySeasonAndKlasse = new Map();
 
         allGames.forEach(game => {
             if (!isCupFinalWindowDate(game?.datum)) return;
-            if (selectedKlasse && (game?.spielklasse || '') !== selectedKlasse) return;
+            const klasse = String(game?.spielklasse || '').trim();
+            if (!klasse) return;
+            if (selectedKlasse && klasse !== selectedKlasse) return;
 
             const season = getCupSeasonFromDateStr(game?.datum);
             if (!season) return;
 
-            const existing = latestBySeason.get(season);
+            const bucketKey = `${season}__${klasse}`;
+            const existing = latestBySeasonAndKlasse.get(bucketKey);
             if (isLaterGame(game, existing)) {
-                latestBySeason.set(season, game);
+                latestBySeasonAndKlasse.set(bucketKey, {
+                    season,
+                    klasse,
+                    game
+                });
             }
         });
 
-        const seasonsSortedDesc = [...latestBySeason.keys()]
-            .sort((a, b) => getSeasonStartYear(b) - getSeasonStartYear(a));
+        const finals = [...latestBySeasonAndKlasse.values()].sort((a, b) => {
+            const yearDiff = getSeasonStartYear(b.season) - getSeasonStartYear(a.season);
+            if (yearDiff !== 0) return yearDiff;
+            return a.klasse.localeCompare(b.klasse, 'de');
+        });
 
-        if (seasonsSortedDesc.length === 0) {
+        if (finals.length === 0) {
             listEl.innerHTML = '<div class="empty-state">Für diese Auswahl wurden keine Pokal-Endspiele (Mai bis Juli) im Archiv gefunden.</div>';
             return;
         }
 
         listEl.innerHTML = '';
 
-        seasonsSortedDesc.forEach(season => {
-            const game = latestBySeason.get(season);
+        finals.forEach(({ season, klasse, game }) => {
             const heimName = game.heimName || '–';
             const gastName = game.gastName || '–';
             const winnerSide = determineWinnerSide(game);
@@ -825,10 +834,14 @@
 
             const klasseBadge = document.createElement('span');
             klasseBadge.className = 'badge';
-            klasseBadge.textContent = game.spielklasse || '–';
+            klasseBadge.textContent = klasse;
+
+            const dateText = game.uhrzeit
+                ? `${formatGermanDate(game.datum)}, ${game.uhrzeit} Uhr`
+                : formatGermanDate(game.datum);
 
             const dateSpan = document.createElement('span');
-            dateSpan.textContent = formatGermanDate(game.datum);
+            dateSpan.textContent = dateText;
 
             metaBox.append(klasseBadge, dateSpan);
             seasonBar.append(seasonTitle, metaBox);
