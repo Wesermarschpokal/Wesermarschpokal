@@ -202,12 +202,19 @@
         .filter-controls {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 14px;
             margin-bottom: 16px;
             background: #f8fafc;
             border: 1px solid var(--border-color);
             border-radius: 8px;
             padding: 12px;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
             align-items: center;
         }
 
@@ -445,6 +452,75 @@
             color: var(--text-main);
         }
 
+        /* Vereinswertung Tabelle */
+        .club-ranking-card {
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: #ffffff;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        .club-ranking-header {
+            background: #f8fafc;
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .club-ranking-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .ranking-table-wrap {
+            overflow-x: auto;
+        }
+
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92rem;
+        }
+
+        .ranking-table th,
+        .ranking-table td {
+            padding: 10px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        .ranking-table th {
+            background: #f8fafc;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .ranking-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ranking-table td.num-col,
+        .ranking-table th.num-col {
+            text-align: right;
+            width: 120px;
+        }
+
+        .ranking-table td.rank-col,
+        .ranking-table th.rank-col {
+            width: 70px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
         .empty-state {
             text-align: center;
             padding: 32px 16px;
@@ -500,12 +576,22 @@
     </div>
 
     <div class="filter-controls">
-        <label for="klasseFilter">Spielklasse:</label>
-        <select id="klasseFilter">
-            <option value="Erwachsene" selected>Erwachsene</option>
-            <option value="Jugend 19">Jugend 19</option>
-            <option value="Jugend 15">Jugend 15</option>
-        </select>
+        <div class="filter-group">
+            <label for="ansichtFilter">Ansicht:</label>
+            <select id="ansichtFilter">
+                <option value="pokalsieger" selected>Pokalsieger</option>
+                <option value="vereinswertung">Vereinswertung</option>
+            </select>
+        </div>
+
+        <div class="filter-group">
+            <label for="klasseFilter">Spielklasse:</label>
+            <select id="klasseFilter">
+                <option value="Erwachsene" selected>Erwachsene</option>
+                <option value="Jugend 19">Jugend 19</option>
+                <option value="Jugend 15">Jugend 15</option>
+            </select>
+        </div>
     </div>
 
     <div id="statusBox" class="status-box" role="button" tabindex="0"></div>
@@ -660,6 +746,16 @@
         return null;
     }
 
+    function extractClubName(teamName) {
+        let name = String(teamName || '').trim();
+        if (!name || name === '–') return '';
+        // Klassen-/Zusatzangaben in Klammern am Ende entfernen, z. B. "(Damen)"
+        name = name.replace(/\s*\([^)]*\)\s*$/g, '').trim();
+        // Mannschaftszahlen / römische Ziffern / Zusatzkürzel am Ende entfernen, z. B. "I", "II", "III", "IV", "V", "1", "2", "DS"
+        name = name.replace(/(?:\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X|\d+|DS))+$/i, '').trim();
+        return name;
+    }
+
     function getArchiveDownloadUrl(file) {
         if (file && typeof file.download_url === 'string' && file.download_url.trim()) {
             return file.download_url.trim();
@@ -680,7 +776,7 @@
             if (dirRes.status === 404) {
                 allGames = [];
                 setInfoStatus('');
-                renderPokalsieger();
+                renderActiveView();
                 return;
             }
 
@@ -755,7 +851,7 @@
                 setInfoStatus('');
             }
 
-            renderPokalsieger();
+            renderActiveView();
         } catch (err) {
             console.error(err);
             setDbError(`Fehler beim Laden der Spielberichte:\n${err.message || err}`);
@@ -773,10 +869,7 @@
         return (candidate.timestamp || 0) >= (currentBest.timestamp || 0);
     }
 
-    function renderPokalsieger() {
-        const listEl = document.getElementById('winnersList');
-        const selectedKlasse = document.getElementById('klasseFilter').value;
-
+    function getFinalsForSelectedKlasse(selectedKlasse) {
         // Pro Saison und Spielklasse genau das eine Spiel zwischen Mai und Juli ermitteln,
         // das vom Spieldatum und der Spielzeit (Uhrzeit) her am spätesten gespielt wurde.
         const latestBySeasonAndKlasse = new Map();
@@ -792,7 +885,7 @@
 
             const bucketKey = `${season}__${klasse}`;
             const existing = latestBySeasonAndKlasse.get(bucketKey);
-            if (isLaterGame(game, existing)) {
+            if (isLaterGame(game, existing?.game)) {
                 latestBySeasonAndKlasse.set(bucketKey, {
                     season,
                     klasse,
@@ -801,11 +894,15 @@
             }
         });
 
-        const finals = [...latestBySeasonAndKlasse.values()].sort((a, b) => {
+        return [...latestBySeasonAndKlasse.values()].sort((a, b) => {
             const yearDiff = getSeasonStartYear(b.season) - getSeasonStartYear(a.season);
             if (yearDiff !== 0) return yearDiff;
             return a.klasse.localeCompare(b.klasse, 'de');
         });
+    }
+
+    function renderPokalsieger(finals) {
+        const listEl = document.getElementById('winnersList');
 
         if (finals.length === 0) {
             listEl.innerHTML = '<div class="empty-state">Für diese Auswahl wurden keine Pokal-Endspiele (Mai bis Juli) im Archiv gefunden.</div>';
@@ -885,6 +982,92 @@
         });
     }
 
+    function renderVereinswertung(finals, selectedKlasse) {
+        const listEl = document.getElementById('winnersList');
+        const winCounts = new Map();
+
+        finals.forEach(({ game }) => {
+            const winnerSide = determineWinnerSide(game);
+            if (!winnerSide) return;
+            const winnerTeam = winnerSide === 'A' ? game.heimName : game.gastName;
+            const clubName = extractClubName(winnerTeam);
+            if (!clubName) return;
+            winCounts.set(clubName, (winCounts.get(clubName) || 0) + 1);
+        });
+
+        const sortedClubs = [...winCounts.entries()]
+            .map(([club, wins]) => ({ club, wins }))
+            .sort((a, b) => {
+                if (b.wins !== a.wins) return b.wins - a.wins;
+                return a.club.localeCompare(b.club, 'de');
+            });
+
+        if (sortedClubs.length === 0) {
+            listEl.innerHTML = '<div class="empty-state">Für diese Spielklasse liegen keine Final-Siege für die Vereinswertung vor.</div>';
+            return;
+        }
+
+        const card = document.createElement('article');
+        card.className = 'club-ranking-card';
+
+        const header = document.createElement('div');
+        header.className = 'club-ranking-header';
+
+        const title = document.createElement('div');
+        title.className = 'club-ranking-title';
+        title.textContent = `Vereinswertung – ${selectedKlasse}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = 'Nur Finalsiege';
+
+        header.append(title, badge);
+
+        const wrap = document.createElement('div');
+        wrap.className = 'ranking-table-wrap';
+
+        const table = document.createElement('table');
+        table.className = 'ranking-table';
+        table.innerHTML = `
+            <thead>
+                <tr>
+                    <th class="rank-col">Platz</th>
+                    <th>Verein</th>
+                    <th class="num-col">Siege</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        `;
+
+        const tbody = table.querySelector('tbody');
+        sortedClubs.forEach((entry, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="rank-col">${idx + 1}.</td>
+                <td>${entry.club}</td>
+                <td class="num-col">${entry.wins}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        wrap.appendChild(table);
+        card.append(header, wrap);
+        listEl.innerHTML = '';
+        listEl.appendChild(card);
+    }
+
+    function renderActiveView() {
+        const selectedKlasse = document.getElementById('klasseFilter').value;
+        const selectedAnsicht = document.getElementById('ansichtFilter').value;
+        const finals = getFinalsForSelectedKlasse(selectedKlasse);
+
+        if (selectedAnsicht === 'vereinswertung') {
+            renderVereinswertung(finals, selectedKlasse);
+        } else {
+            renderPokalsieger(finals);
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const burgerBtn = document.getElementById('burgerBtn');
         const drawerMenu = document.getElementById('drawerMenu');
@@ -959,7 +1142,8 @@
         });
 
         document.getElementById('btnRefresh').addEventListener('click', loadGamesFromGitHub);
-        document.getElementById('klasseFilter').addEventListener('change', renderPokalsieger);
+        document.getElementById('klasseFilter').addEventListener('change', renderActiveView);
+        document.getElementById('ansichtFilter').addEventListener('change', renderActiveView);
 
         loadGamesFromGitHub();
     });
