@@ -682,6 +682,29 @@
         return match ? parseInt(match[1], 10) : -1;
     }
 
+    function isPlaceholderPlayerName(name) {
+        const cleaned = cleanRawName(name).toLowerCase();
+        if (!cleaned || cleaned === '–' || cleaned === '-') return true;
+        if (/^spieler\s*[a-czx-z0-9_-]*$/i.test(cleaned)) return true;
+        if (/^(?:n\.?\s*n\.?|vakant|frei|unbekannt|platzhalter)$/i.test(cleaned)) return true;
+        return false;
+    }
+
+    function hasRealPlayers(game) {
+        if (!game || !Array.isArray(game.matches)) return false;
+        return game.matches.some(m => {
+            if (!isPlayedMatch(m)) return false;
+            return ['A', 'B'].some(side => {
+                const sideStr = side === 'A' ? m.playerA : m.playerB;
+                return cleanRawName(sideStr).split('/').some(part => {
+                    const clean = normalizeName(part);
+                    const key = normalizeKey(clean);
+                    return Boolean(key) && !isPlaceholderPlayerName(clean);
+                });
+            });
+        });
+    }
+
     function populateSeasonDropdown() {
         const select = document.getElementById('saisonFilter');
         if (!select) return;
@@ -689,6 +712,7 @@
 
         const seasonSet = new Set();
         allGames.forEach(g => {
+            if (!hasRealPlayers(g)) return;
             const season = getSeasonFromDateStr(g?.datum);
             if (season) seasonSet.add(season);
         });
@@ -722,6 +746,7 @@
 
         const clubMap = new Map();
         allGames.forEach(g => {
+            if (!hasRealPlayers(g)) return;
             const gameSeason = getSeasonFromDateStr(g?.datum);
             if (selectedSeason && gameSeason !== selectedSeason) return;
             if (selectedKlasse && (g.spielklasse || '') !== selectedKlasse) return;
@@ -839,7 +864,7 @@
 
     function getCanonicalPersonKey(name) {
         const clean = cleanRawName(name);
-        if (!clean) return '';
+        if (!clean || isPlaceholderPlayerName(clean)) return '';
 
         if (clean.includes(',')) {
             const parts = clean.split(',').map(p => p.trim().toLowerCase()).filter(Boolean);
@@ -876,6 +901,7 @@
                 [m.playerA, m.playerB].forEach(sideStr => {
                     cleanRawName(sideStr).split('/').forEach(part => {
                         const clean = cleanRawName(part);
+                        if (isPlaceholderPlayerName(clean)) return;
                         const canon = getCanonicalPersonKey(clean);
                         if (!canon) return;
                         if (!canonicalToVariants.has(canon)) {
@@ -906,7 +932,7 @@
 
     function normalizeName(name) {
         const clean = cleanRawName(name);
-        if (!clean) return '';
+        if (!clean || isPlaceholderPlayerName(clean)) return '';
         const canon = getCanonicalPersonKey(clean);
         return nameAliasMap.get(canon) || clean;
     }
@@ -920,6 +946,7 @@
         return raw
             .split('/')
             .map(part => {
+                if (isPlaceholderPlayerName(part)) return null;
                 const label = normalizeName(part);
                 const key = normalizeKey(label);
                 return label && key ? { label, key } : null;
@@ -979,13 +1006,13 @@
 
     function getNormalizedDoubleLabel(pairText) {
         const players = getNormalizedDoublePlayersSorted(pairText);
-        if (players.length < 2) return normalizeName(pairText);
+        if (players.length < 2) return '';
         return players.map(p => p.label).join(' / ');
     }
 
     function getNormalizedDoubleKey(pairText) {
         const players = getNormalizedDoublePlayersSorted(pairText);
-        if (players.length < 2) return normalizeKey(pairText);
+        if (players.length < 2) return '';
         return players.map(p => p.key).join(' / ');
     }
 
@@ -994,6 +1021,7 @@
     }
 
     function matchesFilters(game, selectedSeason, selectedClub, selectedKlasse) {
+        if (!hasRealPlayers(game)) return false;
         const gameSeason = getSeasonFromDateStr(game?.datum);
         if (selectedSeason && gameSeason !== selectedSeason) return false;
         if (selectedKlasse && (game.spielklasse || '') !== selectedKlasse) return false;
@@ -1024,6 +1052,7 @@
                         if (!sideMatchesSelectedClub(game, side, selectedClub)) return;
                         const sideStr = side === 'A' ? m.playerA : m.playerB;
                         cleanRawName(sideStr).split('/').forEach(part => {
+                            if (isPlaceholderPlayerName(part)) return;
                             const clean = normalizeName(part);
                             const key = normalizeKey(clean);
                             if (key && !map.has(key)) {
@@ -1055,7 +1084,7 @@
             select.add(opt);
         });
 
-        if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+        if (prevVal && !isPlaceholderPlayerName(prevVal) && [...select.options].some(o => o.value === prevVal)) {
             select.value = prevVal;
         } else {
             select.value = '';
@@ -1167,11 +1196,13 @@
     }
 
     function selectPlayerFromOverview(playerKey) {
+        if (!playerKey || isPlaceholderPlayerName(playerKey)) return;
         const playerSelect = document.getElementById('playerFilter');
-        if (!playerSelect || !playerKey) return;
+        if (!playerSelect) return;
 
         if (![...playerSelect.options].some(o => o.value === playerKey)) {
             const label = nameAliasMap.get(playerKey) || formatCanonicalDisplay(playerKey);
+            if (!label || isPlaceholderPlayerName(label)) return;
             playerSelect.add(new Option(label, playerKey));
         }
 
@@ -1219,6 +1250,7 @@
         const statsMap = new Map();
 
         function ensureEntry(key, label, players = []) {
+            if (!key || !label || isPlaceholderPlayerName(label)) return null;
             if (!statsMap.has(key)) {
                 statsMap.set(key, {
                     key,
@@ -1252,10 +1284,12 @@
                         ? getNormalizedDoublePlayersSorted(m.playerA)
                         : [{ key: keyA, label: labelA }];
                     const entryA = ensureEntry(keyA, labelA, playersA);
-                    entryA.setsWon += saetzeA;
-                    entryA.setsLost += saetzeB;
-                    if (saetzeA > saetzeB) entryA.wins += 1;
-                    else if (saetzeB > saetzeA) entryA.losses += 1;
+                    if (entryA) {
+                        entryA.setsWon += saetzeA;
+                        entryA.setsLost += saetzeB;
+                        if (saetzeA > saetzeB) entryA.wins += 1;
+                        else if (saetzeB > saetzeA) entryA.losses += 1;
+                    }
                 }
 
                 if (labelB && sideMatchesSelectedClub(game, 'B', selectedClub)) {
@@ -1264,10 +1298,12 @@
                         ? getNormalizedDoublePlayersSorted(m.playerB)
                         : [{ key: keyB, label: labelB }];
                     const entryB = ensureEntry(keyB, labelB, playersB);
-                    entryB.setsWon += saetzeB;
-                    entryB.setsLost += saetzeA;
-                    if (saetzeB > saetzeA) entryB.wins += 1;
-                    else if (saetzeA > saetzeB) entryB.losses += 1;
+                    if (entryB) {
+                        entryB.setsWon += saetzeB;
+                        entryB.setsLost += saetzeA;
+                        if (saetzeB > saetzeA) entryB.wins += 1;
+                        else if (saetzeA > saetzeB) entryB.losses += 1;
+                    }
                 }
             });
         });
@@ -1381,9 +1417,9 @@
 
                 const outcome = ownSets > oppSets ? 'Sieg' : 'Niederlage';
 
-                const pairingText = isDouble
-                    ? `${getNormalizedDoubleLabel(m.playerA)}  vs.  ${getNormalizedDoubleLabel(m.playerB)}`
-                    : `${normalizeName(m.playerA)}  vs.  ${normalizeName(m.playerB)}`;
+                const labelA = isDouble ? getNormalizedDoubleLabel(m.playerA) : normalizeName(m.playerA);
+                const labelB = isDouble ? getNormalizedDoubleLabel(m.playerB) : normalizeName(m.playerB);
+                const pairingText = `${labelA || '–'}  vs.  ${labelB || '–'}`;
 
                 playerMatches.push({
                     datum: game.datum || '',
@@ -1452,7 +1488,7 @@
         const selectedKlasse = document.getElementById('klasseFilter').value;
         const mode = document.getElementById('modeFilter').value;
 
-        if (playerKey) {
+        if (playerKey && !isPlaceholderPlayerName(playerKey)) {
             renderPlayerMatchesTable(playerKey, selectedSeason, selectedClub, selectedKlasse, mode);
         } else {
             renderOverviewTable(selectedSeason, selectedClub, selectedKlasse, mode);
