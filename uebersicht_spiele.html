@@ -520,6 +520,33 @@
         box.textContent = '⚠️ Datenbankfehler';
     }
 
+    function cleanPlayerName(name) {
+        return String(name || '').trim().replace(/\s+/g, ' ');
+    }
+
+    function isPlaceholderPlayerName(name) {
+        const cleaned = cleanPlayerName(name).toLowerCase();
+        if (!cleaned || cleaned === '–' || cleaned === '-') return true;
+        if (/^spieler\s*[a-czx-z0-9_-]*$/i.test(cleaned)) return true;
+        if (/^(?:n\.?\s*n\.?|vakant|frei|unbekannt|platzhalter)$/i.test(cleaned)) return true;
+        return false;
+    }
+
+    function hasNamedPlayers(game) {
+        if (!game || !Array.isArray(game.matches)) return false;
+        return game.matches.some(m => {
+            if (!m) return false;
+            return [m.playerA, m.playerB].some(sideStr =>
+                cleanPlayerName(sideStr)
+                    .split('/')
+                    .some(part => {
+                        const clean = cleanPlayerName(part);
+                        return Boolean(clean) && !isPlaceholderPlayerName(clean);
+                    })
+            );
+        });
+    }
+
     function extractClubName(teamName) {
         let name = String(teamName || '').trim().replace(/\s+/g, ' ');
         if (!name) return '';
@@ -827,7 +854,7 @@
     }
 
     function openPdfPreview(game) {
-        if (!game || !game.pdfData) {
+        if (!game || !game.pdfData || !hasNamedPlayers(game)) {
             alert('Für dieses Spiel ist kein PDF hinterlegt.');
             return;
         }
@@ -945,7 +972,7 @@
             });
 
             const actionTd = document.createElement('td');
-            if (game.pdfData) {
+            if (game.pdfData && hasNamedPlayers(game)) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'btn btn-sm';
