@@ -511,7 +511,7 @@
         .ranking-table td.num-col,
         .ranking-table th.num-col {
             text-align: right;
-            width: 120px;
+            width: 140px;
         }
 
         .ranking-table td.rank-col,
@@ -581,6 +581,14 @@
             <select id="ansichtFilter">
                 <option value="pokalsieger" selected>Pokalsieger</option>
                 <option value="vereinswertung">Vereinswertung</option>
+            </select>
+        </div>
+
+        <div class="filter-group" id="vereinswertungFilterGroup" style="display: none;">
+            <label for="vereinswertungFilter">Wertung:</label>
+            <select id="vereinswertungFilter">
+                <option value="siege" selected>Finalsiege</option>
+                <option value="teilnahmen">Finalteilnahmen</option>
             </select>
         </div>
 
@@ -982,28 +990,39 @@
         });
     }
 
-    function renderVereinswertung(finals, selectedKlasse) {
+    function renderVereinswertung(finals, selectedKlasse, wertungModus) {
         const listEl = document.getElementById('winnersList');
-        const winCounts = new Map();
+        const counts = new Map();
+        const isTeilnahmen = wertungModus === 'teilnahmen';
 
         finals.forEach(({ game }) => {
-            const winnerSide = determineWinnerSide(game);
-            if (!winnerSide) return;
-            const winnerTeam = winnerSide === 'A' ? game.heimName : game.gastName;
-            const clubName = extractClubName(winnerTeam);
-            if (!clubName) return;
-            winCounts.set(clubName, (winCounts.get(clubName) || 0) + 1);
+            if (isTeilnahmen) {
+                [game?.heimName, game?.gastName].forEach(teamName => {
+                    const clubName = extractClubName(teamName);
+                    if (!clubName) return;
+                    counts.set(clubName, (counts.get(clubName) || 0) + 1);
+                });
+            } else {
+                const winnerSide = determineWinnerSide(game);
+                if (!winnerSide) return;
+                const winnerTeam = winnerSide === 'A' ? game.heimName : game.gastName;
+                const clubName = extractClubName(winnerTeam);
+                if (!clubName) return;
+                counts.set(clubName, (counts.get(clubName) || 0) + 1);
+            }
         });
 
-        const sortedClubs = [...winCounts.entries()]
-            .map(([club, wins]) => ({ club, wins }))
+        const sortedClubs = [...counts.entries()]
+            .map(([club, count]) => ({ club, count }))
             .sort((a, b) => {
-                if (b.wins !== a.wins) return b.wins - a.wins;
+                if (b.count !== a.count) return b.count - a.count;
                 return a.club.localeCompare(b.club, 'de');
             });
 
         if (sortedClubs.length === 0) {
-            listEl.innerHTML = '<div class="empty-state">Für diese Spielklasse liegen keine Final-Siege für die Vereinswertung vor.</div>';
+            listEl.innerHTML = isTeilnahmen
+                ? '<div class="empty-state">Für diese Spielklasse liegen keine Final-Teilnahmen für die Vereinswertung vor.</div>'
+                : '<div class="empty-state">Für diese Spielklasse liegen keine Final-Siege für die Vereinswertung vor.</div>';
             return;
         }
 
@@ -1015,16 +1034,16 @@
 
         const title = document.createElement('div');
         title.className = 'club-ranking-title';
-        title.textContent = `Vereinswertung – ${selectedKlasse}`;
+        title.textContent = isTeilnahmen
+            ? `Vereinswertung (Finalteilnahmen) – ${selectedKlasse}`
+            : `Vereinswertung (Finalsiege) – ${selectedKlasse}`;
 
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = 'Nur Finalsiege';
-
-        header.append(title, badge);
+        header.append(title);
 
         const wrap = document.createElement('div');
         wrap.className = 'ranking-table-wrap';
+
+        const valueColumnLabel = isTeilnahmen ? 'Teilnahmen' : 'Siege';
 
         const table = document.createElement('table');
         table.className = 'ranking-table';
@@ -1033,7 +1052,7 @@
                 <tr>
                     <th class="rank-col">Platz</th>
                     <th>Verein</th>
-                    <th class="num-col">Siege</th>
+                    <th class="num-col">${valueColumnLabel}</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -1045,7 +1064,7 @@
             tr.innerHTML = `
                 <td class="rank-col">${idx + 1}.</td>
                 <td>${entry.club}</td>
-                <td class="num-col">${entry.wins}</td>
+                <td class="num-col">${entry.count}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -1056,13 +1075,23 @@
         listEl.appendChild(card);
     }
 
+    function updateVereinswertungFilterVisibility(selectedAnsicht) {
+        const group = document.getElementById('vereinswertungFilterGroup');
+        if (!group) return;
+        group.style.display = selectedAnsicht === 'vereinswertung' ? 'flex' : 'none';
+    }
+
     function renderActiveView() {
         const selectedKlasse = document.getElementById('klasseFilter').value;
         const selectedAnsicht = document.getElementById('ansichtFilter').value;
+        const selectedWertung = document.getElementById('vereinswertungFilter')?.value || 'siege';
+
+        updateVereinswertungFilterVisibility(selectedAnsicht);
+
         const finals = getFinalsForSelectedKlasse(selectedKlasse);
 
         if (selectedAnsicht === 'vereinswertung') {
-            renderVereinswertung(finals, selectedKlasse);
+            renderVereinswertung(finals, selectedKlasse, selectedWertung);
         } else {
             renderPokalsieger(finals);
         }
@@ -1144,6 +1173,7 @@
         document.getElementById('btnRefresh').addEventListener('click', loadGamesFromGitHub);
         document.getElementById('klasseFilter').addEventListener('change', renderActiveView);
         document.getElementById('ansichtFilter').addEventListener('change', renderActiveView);
+        document.getElementById('vereinswertungFilter').addEventListener('change', renderActiveView);
 
         loadGamesFromGitHub();
     });
