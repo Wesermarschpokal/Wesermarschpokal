@@ -407,6 +407,48 @@
 
         .modal-overlay.active { display: flex; }
 
+        #loadingArchiveModal {
+            z-index: 1200;
+        }
+
+        .loading-modal-card {
+            background: #ffffff;
+            padding: 26px 30px;
+            border-radius: 12px;
+            box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            min-width: 260px;
+            max-width: 90vw;
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 38px;
+            height: 38px;
+            border: 4px solid #e2e8f0;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spinArchive 0.8s linear infinite;
+        }
+
+        .loading-modal-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .loading-modal-sub {
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+
+        @keyframes spinArchive {
+            to { transform: rotate(360deg); }
+        }
+
         .modal-content {
             background: white;
             padding: 20px;
@@ -788,11 +830,12 @@
             font-weight: 600;
             font-size: 0.9rem;
         }
-        .btn:hover { background-color: var(--primary-hover); }
+        .btn:hover:not(:disabled) { background-color: var(--primary-hover); }
+        .btn:disabled { opacity: 0.65; cursor: not-allowed; }
         .btn-secondary { background-color: #64748b; }
-        .btn-secondary:hover { background-color: #475569; }
+        .btn-secondary:hover:not(:disabled) { background-color: #475569; }
         .btn-success { background-color: #22c55e; }
-        .btn-success:hover { background-color: #16a34a; }
+        .btn-success:hover:not(:disabled) { background-color: #16a34a; }
 
         .tab-footer-actions {
             display: grid;
@@ -1345,6 +1388,14 @@
     <div id="pdfFooterHint" class="pdf-footer-hint">Die Vorgabe wurde mit Ligenzugehörigkeit errechnet</div>
 </div>
 
+<div class="modal-overlay hide-on-pdf" id="loadingArchiveModal" aria-live="polite" aria-busy="true">
+    <div class="loading-modal-card" role="status">
+        <div class="loading-spinner"></div>
+        <div class="loading-modal-title">Bitte warten…</div>
+        <div class="loading-modal-sub">Spielbericht wird ins Archiv überführt.</div>
+    </div>
+</div>
+
 <div class="modal-overlay hide-on-pdf" id="liveInfoModal">
     <div class="modal-content">
         <div class="modal-header">
@@ -1541,6 +1592,7 @@
     let heimNotPresent = false;
     let gastNotPresent = false;
     let archiveRecordsCache = [];
+    let isFinishingArchive = false;
 
     // Neuigkeiten-State (sortiert wie auf index.html)
     let adminNewsItems = [];
@@ -1573,6 +1625,21 @@
 
     let sigSignedA = false;
     let sigSignedB = false;
+
+    function openArchiveLoadingModal(message = 'Spielbericht wird ins Archiv überführt.') {
+        const modal = document.getElementById('loadingArchiveModal');
+        const sub = modal?.querySelector('.loading-modal-sub');
+        if (sub) sub.textContent = message;
+        modal?.classList.add('active');
+    }
+
+    function closeArchiveLoadingModal() {
+        document.getElementById('loadingArchiveModal')?.classList.remove('active');
+    }
+
+    function waitNextPaint() {
+        return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }
 
     function initBurgerMenu() {
         const burgerBtn = document.getElementById('burgerBtn');
@@ -2748,13 +2815,11 @@
             }
 
             console.log("Spielbericht erfolgreich auf GitHub gespeichert!");
-            alert("Spielbericht erfolgreich online im Archiv gespeichert!");
-            return true;
+            return { ok: true, message: "Spielbericht erfolgreich online im Archiv gespeichert!" };
 
         } catch (e) {
             console.error("Fehler beim Speichern auf GitHub:", e);
-            alert("Fehler beim Speichern auf GitHub:\n" + e.message);
-            return false;
+            return { ok: false, message: "Fehler beim Speichern auf GitHub:\n" + e.message };
         }
     }
 
@@ -2911,7 +2976,7 @@
             return await uploadGameToGitHub(gameRecord, pdfDataUri, fingerprint);
         } catch (e) {
             console.error("Fehler beim Vorbereiten des Spielberichts:", e);
-            return false;
+            return { ok: false, message: "Fehler beim Vorbereiten des Spielberichts:\n" + e.message };
         }
     }
 
@@ -3785,6 +3850,8 @@
     }
 
     async function validateAndFinish() {
+        if (isFinishingArchive) return;
+
         const alertBox = document.getElementById('validationAlert');
         alertBox.style.display = 'none';
         alertBox.innerHTML = '';
@@ -3811,17 +3878,34 @@
             return;
         }
 
-        let pdfDataUri = '';
+        const finishBtn = document.getElementById('btnAbschliessen');
+        isFinishingArchive = true;
+        if (finishBtn) finishBtn.disabled = true;
+
+        openArchiveLoadingModal('Spielbericht wird ins Archiv überführt.');
+        await waitNextPaint();
+
+        let result = { ok: false, message: 'Unbekannter Fehler.' };
         try {
-            const pdfBlob = await generatePdfBlob();
-            if (pdfBlob && pdfBlob.size > 0) {
-                pdfDataUri = await blobToDataUrl(pdfBlob);
+            let pdfDataUri = '';
+            try {
+                const pdfBlob = await generatePdfBlob();
+                if (pdfBlob && pdfBlob.size > 0) {
+                    pdfDataUri = await blobToDataUrl(pdfBlob);
+                }
+            } catch (err) {
+                console.error("Fehler beim Erzeugen der PDF-Daten für das Archiv:", err);
             }
-        } catch (err) {
-            console.error("Fehler beim Erzeugen der PDF-Daten für das Archiv:", err);
+
+            result = await saveFinishedGameToArchive(pdfDataUri, fingerprint);
+        } finally {
+            closeArchiveLoadingModal();
+            isFinishingArchive = false;
+            if (finishBtn) finishBtn.disabled = false;
         }
 
-        await saveFinishedGameToArchive(pdfDataUri, fingerprint);
+        await waitNextPaint();
+        alert(result.message);
     }
 
     function openPdfReportView() {
@@ -4106,6 +4190,7 @@
         const closeDrawer = initBurgerMenu();
 
         document.querySelectorAll('.modal-overlay').forEach(modal => {
+            if (modal.id === 'loadingArchiveModal') return;
             modal.addEventListener('click', (e) => {
                 if (e.target === modal) modal.classList.remove('active');
             });
