@@ -420,7 +420,7 @@
             flex-direction: column;
             align-items: center;
             gap: 14px;
-            min-width: 260px;
+            min-width: 270px;
             max-width: 90vw;
             text-align: center;
         }
@@ -434,6 +434,29 @@
             animation: spinArchive 0.8s linear infinite;
         }
 
+        .loading-status-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            font-weight: 700;
+        }
+
+        .loading-status-badge.success {
+            display: flex;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .loading-status-badge.error {
+            display: flex;
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
         .loading-modal-title {
             font-size: 1rem;
             font-weight: 700;
@@ -441,8 +464,20 @@
         }
 
         .loading-modal-sub {
-            font-size: 0.85rem;
-            color: #64748b;
+            font-size: 0.88rem;
+            color: #475569;
+            line-height: 1.45;
+            white-space: pre-line;
+        }
+
+        .loading-modal-actions {
+            display: none;
+            margin-top: 4px;
+        }
+
+        .loading-modal-actions.visible {
+            display: flex;
+            justify-content: center;
         }
 
         @keyframes spinArchive {
@@ -1390,9 +1425,13 @@
 
 <div class="modal-overlay hide-on-pdf" id="loadingArchiveModal" aria-live="polite" aria-busy="true">
     <div class="loading-modal-card" role="status">
-        <div class="loading-spinner"></div>
-        <div class="loading-modal-title">Bitte warten…</div>
-        <div class="loading-modal-sub">Spielbericht wird ins Archiv überführt.</div>
+        <div class="loading-spinner" id="archiveSpinner"></div>
+        <div class="loading-status-badge" id="archiveStatusBadge" aria-hidden="true"></div>
+        <div class="loading-modal-title" id="archiveModalTitle">Bitte warten…</div>
+        <div class="loading-modal-sub" id="archiveModalSub">Spielbericht wird ins Archiv überführt.</div>
+        <div class="loading-modal-actions" id="archiveModalActions">
+            <button type="button" class="btn" id="btnArchiveModalOk">OK</button>
+        </div>
     </div>
 </div>
 
@@ -1593,6 +1632,7 @@
     let gastNotPresent = false;
     let archiveRecordsCache = [];
     let isFinishingArchive = false;
+    let archiveModalDone = false;
 
     // Neuigkeiten-State (sortiert wie auf index.html)
     let adminNewsItems = [];
@@ -1628,13 +1668,55 @@
 
     function openArchiveLoadingModal(message = 'Spielbericht wird ins Archiv überführt.') {
         const modal = document.getElementById('loadingArchiveModal');
-        const sub = modal?.querySelector('.loading-modal-sub');
+        const spinner = document.getElementById('archiveSpinner');
+        const badge = document.getElementById('archiveStatusBadge');
+        const title = document.getElementById('archiveModalTitle');
+        const sub = document.getElementById('archiveModalSub');
+        const actions = document.getElementById('archiveModalActions');
+
+        archiveModalDone = false;
+        modal?.setAttribute('aria-busy', 'true');
+        if (spinner) spinner.style.display = 'block';
+        if (badge) {
+            badge.className = 'loading-status-badge';
+            badge.textContent = '';
+        }
+        if (title) title.textContent = 'Bitte warten…';
         if (sub) sub.textContent = message;
+        if (actions) actions.classList.remove('visible');
         modal?.classList.add('active');
     }
 
-    function closeArchiveLoadingModal() {
-        document.getElementById('loadingArchiveModal')?.classList.remove('active');
+    function setArchiveModalResult(ok, message) {
+        const modal = document.getElementById('loadingArchiveModal');
+        const spinner = document.getElementById('archiveSpinner');
+        const badge = document.getElementById('archiveStatusBadge');
+        const title = document.getElementById('archiveModalTitle');
+        const sub = document.getElementById('archiveModalSub');
+        const actions = document.getElementById('archiveModalActions');
+
+        archiveModalDone = true;
+        modal?.setAttribute('aria-busy', 'false');
+        if (spinner) spinner.style.display = 'none';
+        if (badge) {
+            badge.className = `loading-status-badge ${ok ? 'success' : 'error'}`;
+            badge.textContent = ok ? '✓' : '!';
+        }
+        if (title) title.textContent = ok ? 'Gespeichert' : 'Fehler';
+        if (sub) sub.textContent = message;
+        if (actions) actions.classList.add('visible');
+        modal?.classList.add('active');
+        document.getElementById('btnArchiveModalOk')?.focus();
+    }
+
+    function closeArchiveLoadingModal(force = false) {
+        if (!force && isFinishingArchive && !archiveModalDone) return;
+        const modal = document.getElementById('loadingArchiveModal');
+        const actions = document.getElementById('archiveModalActions');
+        modal?.classList.remove('active');
+        modal?.setAttribute('aria-busy', 'false');
+        if (actions) actions.classList.remove('visible');
+        archiveModalDone = false;
     }
 
     function waitNextPaint() {
@@ -2815,7 +2897,7 @@
             }
 
             console.log("Spielbericht erfolgreich auf GitHub gespeichert!");
-            return { ok: true, message: "Spielbericht erfolgreich online im Archiv gespeichert!" };
+            return { ok: true, message: "Der Spielbericht wurde erfolgreich im Archiv gespeichert." };
 
         } catch (e) {
             console.error("Fehler beim Speichern auf GitHub:", e);
@@ -3874,7 +3956,8 @@
 
         const fingerprint = getGameFingerprint();
         if (uploadedFingerprint && uploadedFingerprint === fingerprint) {
-            alert("Dieser Spielbericht wurde bereits online im Archiv gespeichert.");
+            openArchiveLoadingModal('Dieser Spielbericht wurde bereits online im Archiv gespeichert.');
+            setArchiveModalResult(true, 'Dieser Spielbericht wurde bereits online im Archiv gespeichert.');
             return;
         }
 
@@ -3899,13 +3982,11 @@
 
             result = await saveFinishedGameToArchive(pdfDataUri, fingerprint);
         } finally {
-            closeArchiveLoadingModal();
             isFinishingArchive = false;
             if (finishBtn) finishBtn.disabled = false;
         }
 
-        await waitNextPaint();
-        alert(result.message);
+        setArchiveModalResult(result.ok, result.message);
     }
 
     function openPdfReportView() {
@@ -4190,10 +4271,21 @@
         const closeDrawer = initBurgerMenu();
 
         document.querySelectorAll('.modal-overlay').forEach(modal => {
-            if (modal.id === 'loadingArchiveModal') return;
+            if (modal.id === 'loadingArchiveModal') {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal && archiveModalDone) {
+                        closeArchiveLoadingModal(true);
+                    }
+                });
+                return;
+            }
             modal.addEventListener('click', (e) => {
                 if (e.target === modal) modal.classList.remove('active');
             });
+        });
+
+        document.getElementById('btnArchiveModalOk')?.addEventListener('click', () => {
+            closeArchiveLoadingModal(true);
         });
 
         document.querySelectorAll('.rte-toolbar .rte-btn[data-cmd]').forEach(btn => {
